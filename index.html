@@ -1,0 +1,875 @@
+<!DOCTYPE html>
+<html lang="zh-Hant" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="健身教練 V2" />
+  <title>My AI Fitness Coach V2.0</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <style>
+    body {
+      background-color: #090d16;
+      color: #f8fafc;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+    input, textarea, select {
+      user-select: auto;
+    }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+
+  <script type="text/babel">
+    const { useState, useEffect, useMemo } = React;
+
+    // 內建器材動作庫（含健身工廠插銷刻度與備用器材綁定）
+    const INITIAL_EXERCISES = [
+      // 胸/三頭
+      { id: "chest_press", name: "坐姿器械胸推", split: "胸/三頭", mode: "雙邊", prWeight: 68, prReps: 4, lastWeight: 64, lastReps: 4, steps: [35, 40, 45, 50, 55, 59, 61, 64, 65, 68, 70], substitutes: ["decline_press", "incline_press"] },
+      { id: "decline_press", name: "器械下胸推舉", split: "胸/三頭", mode: "雙邊", prWeight: 80, prReps: 6, lastWeight: 70, lastReps: 6, steps: [40, 50, 60, 62, 70, 75, 80, 85], substitutes: ["chest_press", "pec_fly"] },
+      { id: "incline_press", name: "器械上胸推舉", split: "胸/三頭", mode: "雙邊", prWeight: 45, prReps: 10, lastWeight: 45, lastReps: 10, steps: [22, 30, 36, 38, 40, 44, 45, 48, 50], substitutes: ["low_cable_fly", "chest_press"] },
+      { id: "pec_fly", name: "蝴蝶機夾胸飛鳥", split: "胸/三頭", mode: "雙邊", prWeight: 66, prReps: 5, lastWeight: 66, lastReps: 4, steps: [33, 35, 42.5, 47, 50, 52, 55, 57.5, 60, 61, 62.5, 65, 66, 70], substitutes: ["low_cable_fly", "chest_press"] },
+      { id: "low_cable_fly", name: "低位滑輪飛鳥 (金剛狼)", split: "胸/三頭", mode: "單邊", prWeight: 8.75, prReps: 12, lastWeight: 8.75, lastReps: 6, steps: [3.75, 5, 6.25, 7.5, 8.75, 10, 11.25], substitutes: ["pec_fly", "incline_press"] },
+      { id: "cable_triceps", name: "滑輪三頭下拉 (1:4細纜繩)", split: "胸/三頭", mode: "雙邊", prWeight: 18.75, prReps: 11, lastWeight: 18.75, lastReps: 6, steps: [8.75, 9, 11.25, 13.75, 16.25, 18.75, 21.25], substitutes: ["machine_triceps"] },
+      { id: "machine_triceps", name: "器械三頭下壓 (新機台)", split: "胸/三頭", mode: "雙邊", prWeight: 45, prReps: 12, lastWeight: 45, lastReps: 12, steps: [27, 31.5, 36, 40, 40.5, 45, 49.5, 54], substitutes: ["cable_triceps"] },
+
+      // 背/二頭
+      { id: "lat_pulldown", name: "滑輪背部下拉 (傳統寬握)", split: "背/二頭", mode: "雙邊", prWeight: 50, prReps: 8, lastWeight: 50, lastReps: 5, steps: [30, 35, 40, 45, 50, 55, 60], substitutes: ["reverse_pulldown", "machine_pulldown"] },
+      { id: "machine_pulldown", name: "器械坐姿背部下拉", split: "背/二頭", mode: "雙邊", prWeight: 55, prReps: 12, lastWeight: 55, lastReps: 12, steps: [20, 30, 40, 45, 50, 55, 60], substitutes: ["lat_pulldown", "reverse_pulldown"] },
+      { id: "reverse_pulldown", name: "反握器械下拉", split: "背/二頭", mode: "雙邊", prWeight: 60, prReps: 10, lastWeight: 60, lastReps: 10, steps: [35, 40, 45, 50, 55, 60, 65], substitutes: ["lat_pulldown", "machine_pulldown"] },
+      { id: "seated_row", name: "器械雙邊坐姿划船", split: "背/二頭", mode: "雙邊", prWeight: 65, prReps: 12, lastWeight: 57.5, lastReps: 10, steps: [27.5, 40, 42.5, 45, 50, 55, 57.5, 60, 65, 70], substitutes: ["iso_row"] },
+      { id: "iso_row", name: "獨立器械坐姿划船", split: "背/二頭", mode: "單邊", prWeight: 25, prReps: 8, lastWeight: 25, lastReps: 8, steps: [13.75, 16.5, 17.5, 20, 21.25, 23.5, 25, 27.5], substitutes: ["seated_row"] },
+      { id: "bicep_curl", name: "器械二頭彎舉", split: "背/二頭", mode: "雙邊", prWeight: 35, prReps: 8, lastWeight: 35, lastReps: 8, steps: [12.5, 20, 25, 27.5, 30, 32, 35, 37.5], substitutes: ["cable_curl"] },
+      { id: "cable_curl", name: "低位滑輪二頭彎舉", split: "背/二頭", mode: "雙邊", prWeight: 18.75, prReps: 10, lastWeight: 16.25, lastReps: 12, steps: [8.75, 11.25, 13.75, 16.25, 18.75, 21.25], substitutes: ["bicep_curl"] },
+
+      // 肩部
+      { id: "barbell_ohp", name: "站姿槓鈴肩推", split: "肩部", mode: "雙邊", prWeight: 60, prReps: 12, lastWeight: 60, lastReps: 10, steps: [20, 30, 40, 45, 50, 55, 60, 62.5, 65], substitutes: ["machine_shoulder_press"] },
+      { id: "machine_shoulder_press", name: "坐姿器械肩推", split: "肩部", mode: "雙邊", prWeight: 65, prReps: 8, lastWeight: 65, lastReps: 8, steps: [30, 40, 50, 55, 60, 65, 70], substitutes: ["barbell_ohp"] },
+      { id: "cable_lateral", name: "坐姿滑輪單手側平舉", split: "肩部", mode: "單邊", prWeight: 6.25, prReps: 7, lastWeight: 6.25, lastReps: 7, steps: [2.5, 3.75, 5, 6.25, 7.5, 8.75], substitutes: ["rear_delt_fly"] },
+      { id: "rear_delt_fly", name: "高位斜角滑輪後束飛鳥", split: "肩部", mode: "單邊", prWeight: 11.25, prReps: 7, lastWeight: 11.25, lastReps: 7, steps: [6.25, 8.75, 10, 11.25, 12.5], substitutes: ["cable_lateral"] },
+
+      // 腿部/核心
+      { id: "leg_press", name: "斜躺腿推舉機 (Leg Press)", split: "腿部/核心", mode: "雙邊", prWeight: 120, prReps: 12, lastWeight: 100, lastReps: 12, steps: [40, 60, 80, 100, 120, 140, 160], substitutes: ["hack_squat", "leg_extension"] },
+      { id: "hack_squat", name: "哈克深蹲機 (Hack Squat)", split: "腿部/核心", mode: "雙邊", prWeight: 80, prReps: 10, lastWeight: 70, lastReps: 10, steps: [20, 40, 60, 70, 80, 90, 100], substitutes: ["leg_press", "leg_extension"] },
+      { id: "leg_extension", name: "坐姿腿屈伸機 (股四頭)", split: "腿部/核心", mode: "雙邊", prWeight: 55, prReps: 12, lastWeight: 50, lastReps: 12, steps: [25, 35, 45, 50, 55, 60, 65], substitutes: ["leg_curl"] },
+      { id: "leg_curl", name: "俯臥/坐姿腿後勾機", split: "腿部/核心", mode: "雙邊", prWeight: 45, prReps: 12, lastWeight: 40, lastReps: 12, steps: [20, 30, 35, 40, 45, 50], substitutes: ["leg_extension"] },
+      { id: "ab_crunch", name: "器械負重捲腹機", split: "腿部/核心", mode: "雙邊", prWeight: 45, prReps: 15, lastWeight: 40, lastReps: 15, steps: [20, 30, 35, 40, 45, 50, 55], substitutes: [] }
+    ];
+
+    const DEFAULT_ROUTINES = {
+      "胸/三頭": ["incline_press", "chest_press", "pec_fly", "decline_press", "machine_triceps"],
+      "背/二頭": ["lat_pulldown", "seated_row", "iso_row", "reverse_pulldown", "bicep_curl"],
+      "肩部": ["machine_shoulder_press", "barbell_ohp", "cable_lateral", "rear_delt_fly", "cable_triceps"],
+      "腿部/核心": ["leg_press", "hack_squat", "leg_extension", "leg_curl", "ab_crunch"]
+    };
+
+    const HISTORICAL_TRENDS = [
+      { month: "7月", chest: 50, fly: 42.5, decline: 55, row: 55, curl: 25 },
+      { month: "8月", chest: 56, fly: 47, decline: 60, row: 60, curl: 27.5 },
+      { month: "9月", chest: 61, fly: 61, decline: 70, row: 60, curl: 30 },
+      { month: "10月", chest: 61, fly: 65, decline: 70, row: 65, curl: 35 },
+      { month: "11月", chest: 68, fly: 66, decline: 80, row: 65, curl: 35 },
+      { month: "12月", chest: 68, fly: 66, decline: 80, row: 65, curl: 35 }
+    ];
+
+    function App() {
+      const [activeTab, setActiveTab] = useState("workout");
+      const [exercises, setExercises] = useState(() => {
+        try {
+          const saved = localStorage.getItem("rj_gym_exercises_v2");
+          return saved ? JSON.parse(saved) : INITIAL_EXERCISES;
+        } catch { return INITIAL_EXERCISES; }
+      });
+
+      const [logs, setLogs] = useState(() => {
+        try {
+          const saved = localStorage.getItem("rj_gym_logs_v2");
+          return saved ? JSON.parse(saved) : [];
+        } catch { return []; }
+      });
+
+      const [selectedSplit, setSelectedSplit] = useState("胸/三頭");
+      const [routines, setRoutines] = useState(() => {
+        try {
+          const saved = localStorage.getItem("rj_gym_routines_v2");
+          return saved ? JSON.parse(saved) : DEFAULT_ROUTINES;
+        } catch { return DEFAULT_ROUTINES; }
+      });
+
+      const [activeExId, setActiveExId] = useState("incline_press");
+      const [weight, setWeight] = useState(45);
+      const [reps, setReps] = useState(10);
+      const [isDropSet, setIsDropSet] = useState(false);
+      const [noteInput, setNoteInput] = useState("");
+
+      // 休息倒數計時器
+      const [restSeconds, setRestSeconds] = useState(0);
+      const [restPreset, setRestPreset] = useState(90);
+
+      // 換器材/調整彈窗狀態
+      const [swapTargetIndex, setSwapTargetIndex] = useState(null);
+
+      // 動作庫搜尋與新增
+      const [searchQuery, setSearchQuery] = useState("");
+      const [newExName, setNewExName] = useState("");
+      const [newExSplit, setNewExSplit] = useState("胸/三頭");
+      const [newExMode, setNewExMode] = useState("雙邊");
+      const [newExSteps, setNewExSteps] = useState("20, 30, 40, 50, 60");
+
+      // Apps Script 同步設定
+      const [gasUrl, setGasUrl] = useState(() => localStorage.getItem("rj_gym_gas_url") || "");
+      const [syncStatus, setSyncStatus] = useState("");
+      const [toastMsg, setToastMsg] = useState("");
+
+      useEffect(() => {
+        localStorage.setItem("rj_gym_exercises_v2", JSON.stringify(exercises));
+      }, [exercises]);
+
+      useEffect(() => {
+        localStorage.setItem("rj_gym_logs_v2", JSON.stringify(logs));
+      }, [logs]);
+
+      useEffect(() => {
+        localStorage.setItem("rj_gym_routines_v2", JSON.stringify(routines));
+      }, [routines]);
+
+      useEffect(() => {
+        if (restSeconds <= 0) return;
+        const timer = setInterval(() => {
+          setRestSeconds(prev => (prev > 0 ? prev - 1 : 0));
+        }, 1000);
+        return () => clearInterval(timer);
+      }, [restSeconds]);
+
+      const showToast = (msg) => {
+        setToastMsg(msg);
+        setTimeout(() => setToastMsg(""), 2600);
+      };
+
+      const currentExercise = useMemo(
+        () => exercises.find(e => e.id === activeExId) || exercises[0],
+        [exercises, activeExId]
+      );
+
+      const handleSelectSplit = (split) => {
+        setSelectedSplit(split);
+        const firstId = routines[split]?.[0];
+        if (firstId) {
+          selectExercise(firstId);
+        }
+      };
+
+      const selectExercise = (exId) => {
+        const ex = exercises.find(e => e.id === exId);
+        if (!ex) return;
+        setActiveExId(ex.id);
+        setWeight(ex.lastWeight || ex.prWeight || 20);
+        setReps(ex.lastReps || 10);
+        setIsDropSet(false);
+        setNoteInput("");
+      };
+
+      const stepWeight = (direction) => {
+        const steps = currentExercise.steps || [];
+        if (steps.length === 0) {
+          setWeight(w => Math.max(0, Number((w + direction * 2.5).toFixed(2))));
+          return;
+        }
+        if (direction > 0) {
+          const next = steps.find(s => s > weight);
+          setWeight(next !== undefined ? next : Number((weight + 2.5).toFixed(2)));
+        } else {
+          const prevs = steps.filter(s => s < weight);
+          setWeight(prevs.length > 0 ? prevs[prevs.length - 1] : Math.max(0, Number((weight - 2.5).toFixed(2))));
+        }
+      };
+
+      const isNewPR = weight > currentExercise.prWeight || (weight === currentExercise.prWeight && reps > currentExercise.prReps);
+
+      const handleLogSet = async () => {
+        const todayStr = new Date().toISOString().slice(0, 10);
+        const volume = currentExercise.mode === "單邊" ? weight * 2 * reps : weight * reps;
+        const autoNote = [
+          isNewPR ? "🔥 全新 PR！" : "",
+          isDropSet ? "遞減組" : "",
+          noteInput.trim()
+        ].filter(Boolean).join(" | ");
+
+        const newEntry = {
+          id: Date.now(),
+          date: todayStr,
+          split: currentExercise.split,
+          exerciseId: currentExercise.id,
+          exercise: currentExercise.name,
+          mode: currentExercise.mode,
+          weight: Number(weight),
+          sets: 1,
+          reps: Number(reps),
+          volume: Number(volume.toFixed(2)),
+          notes: autoNote || "正式組"
+        };
+
+        setLogs(prev => [newEntry, ...prev]);
+
+        // 更新該動作上次重量與 PR
+        setExercises(prev => prev.map(ex => {
+          if (ex.id !== currentExercise.id) return ex;
+          const hitWeightPR = weight > ex.prWeight;
+          const hitRepPR = weight === ex.prWeight && reps > ex.prReps;
+          return {
+            ...ex,
+            lastWeight: Number(weight),
+            lastReps: Number(reps),
+            prWeight: hitWeightPR ? Number(weight) : ex.prWeight,
+            prReps: hitWeightPR ? Number(reps) : (hitRepPR ? Number(reps) : ex.prReps)
+          };
+        }));
+
+        setRestSeconds(restPreset);
+        showToast(isNewPR ? `🔥 破紀錄！已寫入 ${currentExercise.name} ${weight}kg x ${reps}` : `✅ 已記錄 ${currentExercise.name} ${weight}kg x ${reps}`);
+
+        // 若有設定 Google Apps Script 網址則背景同步
+        if (gasUrl.trim()) {
+          try {
+            await fetch(gasUrl.trim(), {
+              method: "POST",
+              mode: "no-cors",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify(newEntry)
+            });
+          } catch (err) {
+            console.error("Sync failed", err);
+          }
+        }
+      };
+
+      const handleSwapExercise = (index, newExId) => {
+        setRoutines(prev => {
+          const updatedList = [...prev[selectedSplit]];
+          updatedList[index] = newExId;
+          return { ...prev, [selectedSplit]: updatedList };
+        });
+        selectExercise(newExId);
+        setSwapTargetIndex(null);
+        showToast("🔄 已替換下一動器材並帶入歷史配重");
+      };
+
+      const handleMoveRoutineItem = (index, dir) => {
+        const list = [...routines[selectedSplit]];
+        const target = index + dir;
+        if (target < 0 || target >= list.length) return;
+        [list[index], list[target]] = [list[target], list[index]];
+        setRoutines(prev => ({ ...prev, [selectedSplit]: list }));
+      };
+
+      const applyFatigueDrop = () => {
+        const steps = currentExercise.steps || [];
+        const targetW = weight * 0.85;
+        const closest = steps.reduce((prev, curr) => Math.abs(curr - targetW) < Math.abs(prev - targetW) ? curr : prev, steps[0] || targetW);
+        setWeight(closest);
+        setReps(12);
+        setIsDropSet(true);
+        showToast(`⚡ 已切換為力竭降重組：${closest}kg × 12下`);
+      };
+
+      const todayStr = new Date().toISOString().slice(0, 10);
+      const todayLogs = useMemo(() => logs.filter(l => l.date === todayStr), [logs, todayStr]);
+      const todayVolume = useMemo(() => todayLogs.reduce((acc, l) => acc + l.volume, 0), [todayLogs]);
+
+      const exportCSV = () => {
+        const header = "日期,訓練部位,動作名稱,負重模式,重量 (kg),組數,次數,訓練容量 (kg),備註與PR
+";
+        const rows = logs.map(l =>
+          `${l.date},${l.split},${l.exercise},${l.mode},${l.weight},${l.sets},${l.reps},${l.volume},"${l.notes}"`
+        ).join("
+");
+        const blob = new Blob(["﻿" + header + rows], { type: "text/csv;charset=utf-8;" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = `Workout_Logs_${todayStr}.csv`;
+        a.click();
+        showToast("📥 已下載標準 9 欄 CSV 檔案");
+      };
+
+      const copyTSV = () => {
+        const rows = logs.map(l =>
+          `${l.date}	${l.split}	${l.exercise}	${l.mode}	${l.weight}	${l.sets}	${l.reps}	${l.volume}	${l.notes}`
+        ).join("
+");
+        navigator.clipboard.writeText(rows);
+        showToast("📋 已複製 TSV 格式，可直接貼入 Google Sheets");
+      };
+
+      const handleAddCustomExercise = (e) => {
+        e.preventDefault();
+        if (!newExName.trim()) return;
+        const parsedSteps = newExSteps.split(",").map(s => parseFloat(s.trim())).filter(n => !isNaN(n));
+        const newObj = {
+          id: "custom_" + Date.now(),
+          name: newExName.trim(),
+          split: newExSplit,
+          mode: newExMode,
+          prWeight: parsedSteps[0] || 20,
+          prReps: 10,
+          lastWeight: parsedSteps[0] || 20,
+          lastReps: 10,
+          steps: parsedSteps.length ? parsedSteps : [10, 15, 20, 25, 30],
+          substitutes: []
+        };
+        setExercises(prev => [newObj, ...prev]);
+        setRoutines(prev => ({
+          ...prev,
+          [newExSplit]: [...(prev[newExSplit] || []), newObj.id]
+        }));
+        setNewExName("");
+        showToast(`➕ 已新增器材：${newObj.name}`);
+      };
+
+      const formatTime = (sec) => {
+        const m = Math.floor(sec / 60);
+        const s = sec % 60;
+        return `${m}:${s < 10 ? "0" : ""}${s}`;
+      };
+
+      return (
+        <div className="min-h-screen bg-[#090d16] text-slate-100 pb-24 max-w-md mx-auto relative">
+          {/* 頂部狀態列 */}
+          <header className="sticky top-0 z-30 bg-[#090d16]/90 backdrop-blur-md border-b border-slate-800 px-4 py-3 flex items-center justify-between">
+            <div>
+              <div className="text-[11px] font-semibold tracking-wider text-emerald-400 uppercase">My AI Fitness Coach V2.0</div>
+              <h1 className="text-base font-bold text-white">健身工廠現場紀錄 & 動態課表</h1>
+            </div>
+            <div className="text-right">
+              <div className="text-[11px] text-slate-400">今日累積容量</div>
+              <div className="text-sm font-extrabold text-amber-400">{todayVolume.toLocaleString()} kg</div>
+            </div>
+          </header>
+
+          {/* 浮動提示 */}
+          {toastMsg && (
+            <div className="fixed top-16 left-1/2 -translate-x-1/2 z-50 bg-emerald-600 text-white text-xs font-semibold px-4 py-2 rounded-full shadow-lg border border-emerald-400/40 whitespace-nowrap">
+              {toastMsg}
+            </div>
+          )}
+
+          {/* ==================== 分頁 1：現場訓練 ==================== */}
+          {activeTab === "workout" && (
+            <main className="p-4 space-y-4">
+              {/* 肌群分化切換 */}
+              <div className="grid grid-cols-4 gap-1.5 bg-slate-900 p-1 rounded-xl border border-slate-800">
+                {Object.keys(DEFAULT_ROUTINES).map(split => (
+                  <button
+                    key={split}
+                    onClick={() => handleSelectSplit(split)}
+                    className={`py-2 text-xs font-bold rounded-lg transition ${
+                      selectedSplit === split
+                        ? "bg-blue-600 text-white shadow"
+                        : "text-slate-400 hover:text-slate-200"
+                    }`}
+                  >
+                    {split}
+                  </button>
+                ))}
+              </div>
+
+              {/* 組間休息計時器 */}
+              <div className="bg-slate-900/90 border border-slate-800 rounded-2xl p-3 flex items-center justify-between">
+                <div className="flex items-center gap-2.5">
+                  <div className={`w-10 h-10 rounded-xl flex items-center justify-center font-mono font-bold text-sm ${
+                    restSeconds > 0 ? "bg-amber-500/20 text-amber-400 border border-amber-500/40 animate-pulse" : "bg-slate-800 text-slate-400"
+                  }`}>
+                    {restSeconds > 0 ? formatTime(restSeconds) : "就緒"}
+                  </div>
+                  <div>
+                    <div className="text-xs font-semibold text-slate-200">組間休息倒數</div>
+                    <div className="text-[11px] text-slate-400">送出組數後自動啟動</div>
+                  </div>
+                </div>
+                <div className="flex items-center gap-1.5">
+                  {[60, 90, 120].map(sec => (
+                    <button
+                      key={sec}
+                      onClick={() => { setRestPreset(sec); setRestSeconds(sec); }}
+                      className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold border ${
+                        restPreset === sec
+                          ? "bg-slate-800 border-blue-500 text-blue-400"
+                          : "bg-slate-950 border-slate-800 text-slate-400"
+                      }`}
+                    >
+                      {sec}s
+                    </button>
+                  ))}
+                  {restSeconds > 0 && (
+                    <button
+                      onClick={() => setRestSeconds(0)}
+                      className="px-2 py-1.5 rounded-lg text-xs font-semibold bg-rose-950/60 text-rose-400 border border-rose-800/50"
+                    >
+                      歸零
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              {/* 當前執行動作大卡片 */}
+              <div className="bg-gradient-to-b from-slate-900 to-slate-950 border border-slate-700/80 rounded-2xl p-4 shadow-xl space-y-4">
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <span className="px-2 py-0.5 text-[10px] font-bold rounded bg-blue-500/20 text-blue-300 border border-blue-500/30">
+                        {currentExercise.mode}負重
+                      </span>
+                      {isNewPR && (
+                        <span className="px-2 py-0.5 text-[10px] font-bold rounded bg-amber-500/20 text-amber-300 border border-amber-500/40 animate-bounce">
+                          🔥 NEW PR 警報
+                        </span>
+                      )}
+                    </div>
+                    <h2 className="text-lg font-extrabold text-white mt-1">{currentExercise.name}</h2>
+                  </div>
+                  <div className="text-right text-xs">
+                    <div className="text-slate-400">歷史 PR：<span className="text-amber-400 font-bold">{currentExercise.prWeight}kg × {currentExercise.prReps}</span></div>
+                    <div className="text-slate-400 mt-0.5">上次紀錄：<span className="text-slate-200 font-semibold">{currentExercise.lastWeight}kg × {currentExercise.lastReps}</span></div>
+                  </div>
+                </div>
+
+                {/* 重量調整器（插銷跳格） */}
+                <div className="bg-slate-950/80 border border-slate-800 rounded-xl p-3">
+                  <div className="flex items-center justify-between text-xs text-slate-400 mb-2">
+                    <span>實際插銷重量 (kg)</span>
+                    <button
+                      onClick={applyFatigueDrop}
+                      className="text-amber-400 hover:text-amber-300 font-semibold underline"
+                    >
+                      ⚡ 前動已力竭：降重 15% 拼 12 下
+                    </button>
+                  </div>
+                  <div className="flex items-center justify-between gap-3">
+                    <button
+                      onClick={() => stepWeight(-1)}
+                      className="w-16 h-12 rounded-xl bg-slate-800 active:bg-slate-700 font-bold text-sm text-slate-200 border border-slate-700"
+                    >
+                      - 降一格
+                    </button>
+                    <div className="text-center">
+                      <span className="text-3xl font-black text-white tracking-tight">{weight}</span>
+                      <span className="text-xs text-slate-400 ml-1">kg</span>
+                    </div>
+                    <button
+                      onClick={() => stepWeight(1)}
+                      className="w-16 h-12 rounded-xl bg-blue-600 active:bg-blue-500 font-bold text-sm text-white shadow"
+                    >
+                      + 升一格
+                    </button>
+                  </div>
+
+                  {/* 快捷插銷刻度列 */}
+                  <div className="flex gap-1.5 overflow-x-auto pt-3 pb-1">
+                    {currentExercise.steps.map(step => (
+                      <button
+                        key={step}
+                        onClick={() => setWeight(step)}
+                        className={`px-2.5 py-1 rounded-lg text-xs font-bold shrink-0 border ${
+                          weight === step
+                            ? "bg-emerald-500/20 border-emerald-400 text-emerald-300"
+                            : "bg-slate-900 border-slate-800 text-slate-400"
+                        }`}
+                      >
+                        {step}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {/* 次數與遞減組標記 */}
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="bg-slate-950/80 border border-slate-800 rounded-xl p-3">
+                    <div className="text-xs text-slate-400 mb-1.5">完成次數 (Reps)</div>
+                    <div className="flex items-center justify-between">
+                      <button
+                        onClick={() => setReps(r => Math.max(1, r - 1))}
+                        className="w-10 h-10 rounded-lg bg-slate-800 font-bold text-lg"
+                      >
+                        -
+                      </button>
+                      <span className="text-2xl font-black text-white">{reps}</span>
+                      <button
+                        onClick={() => setReps(r => r + 1)}
+                        className="w-10 h-10 rounded-lg bg-slate-800 font-bold text-lg"
+                      >
+                        +
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="bg-slate-950/80 border border-slate-800 rounded-xl p-3 flex flex-col justify-between">
+                    <div className="text-xs text-slate-400">組別屬性 / 備註</div>
+                    <button
+                      onClick={() => setIsDropSet(!isDropSet)}
+                      className={`w-full py-2 rounded-lg text-xs font-bold border transition ${
+                        isDropSet
+                          ? "bg-purple-500/20 border-purple-400 text-purple-300"
+                          : "bg-slate-900 border-slate-800 text-slate-400"
+                      }`}
+                    >
+                      {isDropSet ? "✓ 已標記為遞減組" : "+ 標記遞減組 (Drop)"}
+                    </button>
+                  </div>
+                </div>
+
+                <input
+                  type="text"
+                  value={noteInput}
+                  onChange={e => setNoteInput(e.target.value)}
+                  placeholder="選填備註（例如：寬握、RIR 1、遞減接 35kg...）"
+                  className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-200 placeholder-slate-500 focus:outline-none focus:border-blue-500"
+                />
+
+                <button
+                  onClick={handleLogSet}
+                  className="w-full py-3.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 active:scale-[0.99] text-slate-950 font-black text-sm shadow-lg shadow-emerald-500/20 transition"
+                >
+                  ✓ 記錄這組 ({currentExercise.mode === "單邊" ? weight * 2 * reps : weight * reps} kg 容量) & 開始休息
+                </button>
+              </div>
+
+              {/* 今日課表排程與「器材被佔用一鍵替換」 */}
+              <div className="space-y-2">
+                <div className="flex items-center justify-between px-1">
+                  <h3 className="text-xs font-bold text-slate-400 uppercase tracking-wider">
+                    今日 {selectedSplit} 排程（器材被佔用可一鍵替換）
+                  </h3>
+                </div>
+
+                {(routines[selectedSplit] || []).map((exId, idx) => {
+                  const ex = exercises.find(e => e.id === exId);
+                  if (!ex) return null;
+                  const isCurrent = ex.id === activeExId;
+                  const completedSets = todayLogs.filter(l => l.exerciseId === ex.id).length;
+
+                  return (
+                    <div
+                      key={ex.id + "_" + idx}
+                      className={`rounded-xl p-3 border transition ${
+                        isCurrent
+                          ? "bg-blue-950/30 border-blue-500/60"
+                          : "bg-slate-900/70 border-slate-800"
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <div
+                          onClick={() => selectExercise(ex.id)}
+                          className="flex-1 cursor-pointer"
+                        >
+                          <div className="flex items-center gap-2">
+                            <span className="text-xs font-mono text-slate-500">#{idx + 1}</span>
+                            <span className="text-sm font-bold text-white">{ex.name}</span>
+                            {completedSets > 0 && (
+                              <span className="px-1.5 py-0.5 text-[10px] font-bold rounded bg-emerald-500/20 text-emerald-300">
+                                已完 {completedSets} 組
+                              </span>
+                            )}
+                          </div>
+                          <div className="text-[11px] text-slate-400 mt-0.5 pl-6">
+                            目標基準：{ex.lastWeight}kg × {ex.lastReps}下（PR: {ex.prWeight}kg）
+                          </div>
+                        </div>
+
+                        <div className="flex items-center gap-1">
+                          <button
+                            onClick={() => handleMoveRoutineItem(idx, -1)}
+                            className="p-1.5 text-xs text-slate-400 hover:text-white bg-slate-800 rounded-lg"
+                            title="上移順序"
+                          >
+                            ↑
+                          </button>
+                          <button
+                            onClick={() => handleMoveRoutineItem(idx, 1)}
+                            className="p-1.5 text-xs text-slate-400 hover:text-white bg-slate-800 rounded-lg"
+                            title="下移順序"
+                          >
+                            ↓
+                          </button>
+                          <button
+                            onClick={() => setSwapTargetIndex(swapTargetIndex === idx ? null : idx)}
+                            className="px-2.5 py-1.5 text-xs font-bold rounded-lg bg-amber-500/15 text-amber-300 border border-amber-500/30"
+                          >
+                            換器材
+                          </button>
+                        </div>
+                      </div>
+
+                      {/* 候補替換展開選單 */}
+                      {swapTargetIndex === idx && (
+                        <div className="mt-3 pt-2.5 border-t border-slate-800 space-y-2">
+                          <div className="text-[11px] font-semibold text-amber-300">
+                            選擇同肌群候補器材（自動保留順位並帶入配重）：
+                          </div>
+                          <div className="flex flex-wrap gap-1.5">
+                            {exercises
+                              .filter(cand => cand.split === selectedSplit && cand.id !== ex.id)
+                              .map(cand => (
+                                <button
+                                  key={cand.id}
+                                  onClick={() => handleSwapExercise(idx, cand.id)}
+                                  className="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-blue-600 text-slate-200 border border-slate-700"
+                                >
+                                  🔄 {cand.name} ({cand.lastWeight}kg)
+                                </button>
+                              ))}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* 今日已記錄明細 */}
+              {todayLogs.length > 0 && (
+                <div className="bg-slate-900/60 border border-slate-800 rounded-2xl p-3 space-y-2">
+                  <div className="text-xs font-bold text-slate-300">今日已記錄組數 ({todayLogs.length} 組)</div>
+                  {todayLogs.map(item => (
+                    <div key={item.id} className="flex items-center justify-between text-xs py-1.5 border-b border-slate-800/70 last:border-0">
+                      <div>
+                        <span className="font-bold text-slate-200">{item.exercise}</span>
+                        <span className="text-slate-400 ml-2">{item.weight}kg × {item.reps}下</span>
+                        {item.notes && <span className="text-amber-400 ml-1.5">[{item.notes}]</span>}
+                      </div>
+                      <button
+                        onClick={() => setLogs(prev => prev.filter(l => l.id !== item.id))}
+                        className="text-rose-400 px-1.5"
+                      >
+                        刪除
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </main>
+          )}
+
+          {/* ==================== 分頁 2：動作庫與插銷設定 ==================== */}
+          {activeTab === "library" && (
+            <main className="p-4 space-y-4">
+              <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3">
+                <h2 className="text-sm font-bold text-white">新增自訂健身房器材</h2>
+                <form onSubmit={handleAddCustomExercise} className="space-y-2.5">
+                  <input
+                    type="text"
+                    value={newExName}
+                    onChange={e => setNewExName(e.target.value)}
+                    placeholder="器材名稱（例如：史密斯上斜臥推）"
+                    className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white"
+                  />
+                  <div className="grid grid-cols-2 gap-2">
+                    <select
+                      value={newExSplit}
+                      onChange={e => setNewExSplit(e.target.value)}
+                      className="bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white"
+                    >
+                      {Object.keys(DEFAULT_ROUTINES).map(s => <option key={s} value={s}>{s}</option>)}
+                    </select>
+                    <select
+                      value={newExMode}
+                      onChange={e => setNewExMode(e.target.value)}
+                      className="bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white"
+                    >
+                      <option value="雙邊">雙邊負重</option>
+                      <option value="單邊">單邊獨立配重</option>
+                    </select>
+                  </div>
+                  <input
+                    type="text"
+                    value={newExSteps}
+                    onChange={e => setNewExSteps(e.target.value)}
+                    placeholder="插銷刻度（逗號分隔，如 6.25, 8.75, 11.25）"
+                    className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white"
+                  />
+                  <button
+                    type="submit"
+                    className="w-full py-2.5 rounded-xl bg-blue-600 font-bold text-xs text-white"
+                  >
+                    + 加入動作庫並排入課表
+                  </button>
+                </form>
+              </div>
+
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={e => setSearchQuery(e.target.value)}
+                placeholder="🔍 搜尋器材名稱或部位..."
+                className="w-full bg-slate-900 border border-slate-800 rounded-xl px-3.5 py-2.5 text-xs text-white"
+              />
+
+              <div className="space-y-2">
+                {exercises
+                  .filter(ex => ex.name.includes(searchQuery) || ex.split.includes(searchQuery))
+                  .map(ex => (
+                    <div key={ex.id} className="bg-slate-900/80 border border-slate-800 rounded-xl p-3 space-y-1.5">
+                      <div className="flex items-center justify-between">
+                        <span className="text-sm font-bold text-white">{ex.name}</span>
+                        <span className="text-[11px] px-2 py-0.5 rounded bg-slate-800 text-blue-300">{ex.split} · {ex.mode}</span>
+                      </div>
+                      <div className="text-xs text-amber-400 font-semibold">
+                        歷史 PR：{ex.prWeight} kg × {ex.prReps} 下
+                      </div>
+                      <div className="text-[11px] text-slate-400">
+                        插銷刻度：{ex.steps.join(" / ")} kg
+                      </div>
+                    </div>
+                  ))}
+              </div>
+            </main>
+          )}
+
+          {/* ==================== 分頁 3：數據儀表板 ==================== */}
+          {activeTab === "dashboard" && (
+            <main className="p-4 space-y-4">
+              <div className="grid grid-cols-3 gap-2">
+                <div className="bg-slate-900 border border-slate-800 rounded-xl p-3">
+                  <div className="text-[10px] text-slate-400">歷史基準紀錄</div>
+                  <div className="text-lg font-black text-white mt-0.5">{62 + logs.length} 筆</div>
+                </div>
+                <div className="bg-slate-900 border border-slate-800 rounded-xl p-3">
+                  <div className="text-[10px] text-slate-400">累積總容量</div>
+                  <div className="text-lg font-black text-emerald-400 mt-0.5">{(33432 + todayVolume).toLocaleString()}</div>
+                </div>
+                <div className="bg-slate-900 border border-slate-800 rounded-xl p-3">
+                  <div className="text-[10px] text-slate-400">追蹤器材數</div>
+                  <div className="text-lg font-black text-blue-400 mt-0.5">{exercises.length} 項</div>
+                </div>
+              </div>
+
+              {/* 主力動作重量成長曲線 */}
+              <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3">
+                <h3 className="text-xs font-bold text-slate-300">2026 下半年主力動作 PR 爬升軌跡 (kg)</h3>
+                <div className="space-y-2.5">
+                  {HISTORICAL_TRENDS.map(row => (
+                    <div key={row.month} className="space-y-1">
+                      <div className="flex justify-between text-[11px]">
+                        <span className="font-bold text-slate-300">{row.month}</span>
+                        <span className="text-slate-400">下胸 {row.decline}kg · 胸推 {row.chest}kg · 蝴蝶機 {row.fly}kg</span>
+                      </div>
+                      <div className="w-full h-2 bg-slate-800 rounded-full overflow-hidden flex">
+                        <div style={{ width: `${(row.decline / 85) * 100}%` }} className="bg-blue-500 h-full" />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* 全動作 PR 排行榜 */}
+              <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-2.5">
+                <h3 className="text-xs font-bold text-slate-300">各器材歷史最高 PR 排行榜</h3>
+                {exercises
+                  .slice()
+                  .sort((a, b) => b.prWeight - a.prWeight)
+                  .slice(0, 12)
+                  .map((ex, i) => (
+                    <div key={ex.id} className="flex items-center justify-between text-xs py-1.5 border-b border-slate-800/60 last:border-0">
+                      <div className="flex items-center gap-2">
+                        <span className={`w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold ${
+                          i < 3 ? "bg-amber-500/20 text-amber-300" : "bg-slate-800 text-slate-400"
+                        }`}>
+                          {i + 1}
+                        </span>
+                        <span className="font-semibold text-slate-200">{ex.name}</span>
+                      </div>
+                      <span className="font-black text-amber-400">{ex.prWeight} kg × {ex.prReps}</span>
+                    </div>
+                  ))}
+              </div>
+            </main>
+          )}
+
+          {/* ==================== 分頁 4：雲端同步與備份 ==================== */}
+          {activeTab === "sync" && (
+            <main className="p-4 space-y-4">
+              <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3">
+                <h2 className="text-sm font-bold text-white">Google Sheets 自動同步設定</h2>
+                <p className="text-xs text-slate-400 leading-relaxed">
+                  貼上你 Google 試算表的 Apps Script 網頁應用程式網址後，每次按下「記錄這組」就會自動寫入雲端總表。
+                </p>
+                <input
+                  type="url"
+                  value={gasUrl}
+                  onChange={e => {
+                    setGasUrl(e.target.value);
+                    localStorage.setItem("rj_gym_gas_url", e.target.value);
+                  }}
+                  placeholder="https://script.google.com/macros/s/.../exec"
+                  className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2.5 text-xs text-white"
+                />
+                <div className="text-[11px] text-emerald-400">
+                  {gasUrl ? "✓ 已綁定雲端同步網址" : "目前為純本機離線儲存模式（資料存於手機瀏覽器）"}
+                </div>
+              </div>
+
+              <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-2.5">
+                <h3 className="text-sm font-bold text-white">手動匯出與備份</h3>
+                <button
+                  onClick={exportCSV}
+                  className="w-full py-3 rounded-xl bg-blue-600 font-bold text-xs text-white"
+                >
+                  📥 下載標準 9 欄 CSV 訓練紀錄 ({logs.length} 筆新紀錄)
+                </button>
+                <button
+                  onClick={copyTSV}
+                  className="w-full py-3 rounded-xl bg-slate-800 font-bold text-xs text-slate-200 border border-slate-700"
+                >
+                  📋 複製 TSV 格式（直接貼進 Google Sheets）
+                </button>
+                <button
+                  onClick={() => {
+                    if (confirm("確定要清空本機新增的訓練紀錄嗎？（內建歷史 PR 基準會保留）")) {
+                      setLogs([]);
+                      showToast("🗑️ 已清空本機新增紀錄");
+                    }
+                  }}
+                  className="w-full py-2.5 rounded-xl bg-rose-950/50 text-rose-400 font-semibold text-xs border border-rose-900/50 mt-2"
+                >
+                  清除本機測試紀錄
+                </button>
+              </div>
+            </main>
+          )}
+
+          {/* 底部導覽列 */}
+          <nav className="fixed bottom-0 left-0 right-0 max-w-md mx-auto bg-[#0d1320]/95 backdrop-blur-md border-t border-slate-800 grid grid-cols-4 py-2 px-1 z-40">
+            {[
+              { id: "workout", label: "現場訓練", icon: "🏋️" },
+              { id: "library", label: "動作插銷庫", icon: "⚙️" },
+              { id: "dashboard", label: "PR儀表板", icon: "📊" },
+              { id: "sync", label: "雲端同步", icon: "☁️" }
+            ].map(tab => (
+              <button
+                key={tab.id}
+                onClick={() => setActiveTab(tab.id)}
+                className={`flex flex-col items-center justify-center py-1 rounded-xl transition ${
+                  activeTab === tab.id ? "text-blue-400 font-bold" : "text-slate-500"
+                }`}
+              >
+                <span className="text-base">{tab.icon}</span>
+                <span className="text-[10px] mt-0.5">{tab.label}</span>
+              </button>
+            ))}
+          </nav>
+        </div>
+      );
+    }
+
+    const root = ReactDOM.createRoot(document.getElementById("root"));
+    root.render(<App />);
+  </script>
+</body>
+</html>
