@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <meta name="apple-mobile-web-app-title" content="健身教練 V4" />
-  <title>My AI Fitness Coach V4.0 (OpenGym Full Edition)</title>
+  <meta name="apple-mobile-web-app-title" content="健身教練 V4.1" />
+  <title>My AI Fitness Coach V4.1 (OpenGym Full Edition)</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
   <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
@@ -272,45 +272,32 @@
       return (
         <div className="flex items-center gap-2 bg-slate-950/90 border border-slate-800 rounded-xl p-2">
           <svg viewBox="0 0 120 110" className="w-24 h-20 shrink-0">
-            {/* 正面輪廓 */}
             <g transform="translate(8, 5)">
               <text x="20" y="6" fontSize="6" fill="#64748b" textAnchor="middle">正面</text>
               <circle cx="20" cy="15" r="5" fill="#334155" />
-              {/* 肩部前/中束 */}
               <circle cx="11" cy="24" r="3.5" fill={isShoulders ? "#f43f5e" : "#334155"} />
               <circle cx="29" cy="24" r="3.5" fill={isShoulders ? "#f43f5e" : "#334155"} />
-              {/* 胸大肌 */}
               <rect x="13" y="22" width="6.5" height="7" rx="2" fill={isChest ? "#f43f5e" : "#334155"} />
               <rect x="20.5" y="22" width="6.5" height="7" rx="2" fill={isChest ? "#f43f5e" : "#334155"} />
-              {/* 二頭肌 */}
               <rect x="7.5" y="28" width="3.5" height="10" rx="1.5" fill={isBiceps ? "#f43f5e" : "#334155"} />
               <rect x="29" y="28" width="3.5" height="10" rx="1.5" fill={isBiceps ? "#f43f5e" : "#334155"} />
-              {/* 核心腹肌 */}
               <rect x="14.5" y="30" width="11" height="14" rx="2" fill={isCore ? "#f43f5e" : "#334155"} />
-              {/* 股四頭肌 */}
               <rect x="13.5" y="46" width="5.5" height="22" rx="2" fill={isLegs ? "#f43f5e" : "#334155"} />
               <rect x="21" y="46" width="5.5" height="22" rx="2" fill={isLegs ? "#f43f5e" : "#334155"} />
-              {/* 小腿 */}
               <rect x="14.5" y="70" width="4" height="18" rx="1.5" fill="#1e293b" />
               <rect x="21.5" y="70" width="4" height="18" rx="1.5" fill="#1e293b" />
             </g>
 
-            {/* 背面輪廓 */}
             <g transform="translate(68, 5)">
               <text x="20" y="6" fontSize="6" fill="#64748b" textAnchor="middle">背面</text>
               <circle cx="20" cy="15" r="5" fill="#334155" />
-              {/* 後肩 */}
               <circle cx="11" cy="24" r="3.5" fill={isShoulders ? "#f43f5e" : "#334155"} />
               <circle cx="29" cy="24" r="3.5" fill={isShoulders ? "#f43f5e" : "#334155"} />
-              {/* 背闊與中背 */}
               <path d="M13,22 L27,22 L24,42 L16,42 Z" fill={isBack ? "#f43f5e" : "#334155"} />
-              {/* 三頭肌 */}
               <rect x="7.5" y="28" width="3.5" height="10" rx="1.5" fill={isTriceps ? "#f43f5e" : "#334155"} />
               <rect x="29" y="28" width="3.5" height="10" rx="1.5" fill={isTriceps ? "#f43f5e" : "#334155"} />
-              {/* 臀與腿後 */}
               <rect x="13.5" y="44" width="5.5" height="24" rx="2" fill={isLegs ? "#f43f5e" : "#334155"} />
               <rect x="21" y="44" width="5.5" height="24" rx="2" fill={isLegs ? "#f43f5e" : "#334155"} />
-              {/* 小腿 */}
               <rect x="14.5" y="70" width="4" height="18" rx="1.5" fill="#1e293b" />
               <rect x="21.5" y="70" width="4" height="18" rx="1.5" fill="#1e293b" />
             </g>
@@ -414,9 +401,11 @@
       const [restSeconds, setRestSeconds] = useState(0);
       const [restPreset, setRestPreset] = useState(90);
 
-      // 換器材與詳情彈窗狀態
+      // 換器材、詳情與編輯組數彈窗狀態
       const [swapTargetIndex, setSwapTargetIndex] = useState(null);
       const [detailModalEx, setDetailModalEx] = useState(null);
+      const [historyModalEx, setHistoryModalEx] = useState(null);
+      const [editingLog, setEditingLog] = useState(null);
 
       // 動作庫搜尋與新增
       const [searchQuery, setSearchQuery] = useState("");
@@ -662,6 +651,87 @@ RJ 的現場需求/提問：${customScenario}`;
         showToast(`📋 已套用模板：${tpl.name}`);
       };
 
+      // 刪除單筆組數並自動重新校準該器材 PR 與上次重量
+      const handleDeleteLog = (logItem) => {
+        const updatedLogs = logs.filter(l => l.id !== logItem.id);
+        setLogs(updatedLogs);
+        const remainingForEx = updatedLogs.filter(l => l.exerciseId === logItem.exerciseId);
+        const initialRef = INITIAL_EXERCISES.find(e => e.id === logItem.exerciseId);
+        setExercises(prev => prev.map(ex => {
+          if (ex.id !== logItem.exerciseId) return ex;
+          let baseW = initialRef ? initialRef.prWeight : 0;
+          let baseR = initialRef ? initialRef.prReps : 0;
+          remainingForEx.forEach(item => {
+            if (item.weight > baseW || (item.weight === baseW && item.reps > baseR)) {
+              baseW = item.weight;
+              baseR = item.reps;
+            }
+          });
+          const latest = remainingForEx[0];
+          return {
+            ...ex,
+            lastWeight: latest ? latest.weight : (initialRef ? initialRef.lastWeight : ex.lastWeight),
+            lastReps: latest ? latest.reps : (initialRef ? initialRef.lastReps : ex.lastReps),
+            prWeight: baseW,
+            prReps: baseR
+          };
+        }));
+        showToast("🗑️ 已刪除該組紀錄並重新校準數據");
+      };
+
+      // 儲存修改後的單組紀錄（Key 錯修正）
+      const handleSaveEditedLog = (e) => {
+        e.preventDefault();
+        if (!editingLog) return;
+        const targetEx = exercises.find(ex => ex.id === editingLog.exerciseId);
+        const mode = editingLog.mode || (targetEx ? targetEx.mode : "雙邊");
+        const w = Number(editingLog.weight) || 0;
+        const r = Math.max(1, Number(editingLog.reps) || 1);
+        const vol = mode === "單邊" ? w * 2 * r : w * r;
+
+        const updatedLogs = logs.map(item =>
+          item.id === editingLog.id
+            ? {
+                ...item,
+                weight: w,
+                reps: r,
+                volume: Number(vol.toFixed(2)),
+                notes: editingLog.notes
+              }
+            : item
+        );
+        setLogs(updatedLogs);
+
+        const remainingForEx = updatedLogs.filter(l => l.exerciseId === editingLog.exerciseId);
+        const initialRef = INITIAL_EXERCISES.find(e => e.id === editingLog.exerciseId);
+        setExercises(prev => prev.map(ex => {
+          if (ex.id !== editingLog.exerciseId) return ex;
+          let baseW = initialRef ? initialRef.prWeight : 0;
+          let baseR = initialRef ? initialRef.prReps : 0;
+          remainingForEx.forEach(item => {
+            if (item.weight > baseW || (item.weight === baseW && item.reps > baseR)) {
+              baseW = item.weight;
+              baseR = item.reps;
+            }
+          });
+          const latest = remainingForEx[0];
+          return {
+            ...ex,
+            lastWeight: latest ? latest.weight : ex.lastWeight,
+            lastReps: latest ? latest.reps : ex.lastReps,
+            prWeight: baseW,
+            prReps: baseR
+          };
+        }));
+
+        if (editingLog.exerciseId === activeExId) {
+          setWeight(w);
+          setReps(r);
+        }
+        setEditingLog(null);
+        showToast(`✏️ 已更新為 ${w}kg × ${r}下並重算容量與 PR`);
+      };
+
       const handleLogSet = async () => {
         const volume = currentExercise.mode === "單邊" ? weight * 2 * reps : weight * reps;
         const autoNote = [
@@ -822,7 +892,7 @@ RJ 的現場需求/提問：${customScenario}`;
           <header className="sticky top-0 z-30 bg-[#090d16]/90 backdrop-blur-md border-b border-slate-800 px-4 py-3 flex items-center justify-between">
             <div>
               <div className="flex items-center gap-1.5">
-                <span className="text-[11px] font-semibold tracking-wider text-emerald-400 uppercase">AI Fitness Coach V4.0</span>
+                <span className="text-[11px] font-semibold tracking-wider text-emerald-400 uppercase">AI Fitness Coach V4.1</span>
                 <span className={`w-2 h-2 rounded-full ${geminiApiKey ? "bg-emerald-400 animate-pulse" : "bg-slate-600"}`} />
               </div>
               <h1 className="text-base font-bold text-white">OpenGym 動作圖庫 × Gemini 教練</h1>
@@ -886,18 +956,233 @@ RJ 的現場需求/提問：${customScenario}`;
                   </ul>
                 </div>
 
-                <button
-                  onClick={() => {
-                    selectExercise(detailModalEx.id);
-                    setSelectedSplit(detailModalEx.split);
-                    setDetailModalEx(null);
-                    setActiveTab("workout");
-                  }}
-                  className="w-full py-3 rounded-xl bg-blue-600 font-bold text-xs text-white"
-                >
-                  🏋️ 立即切換訓練此動作 ({detailModalEx.lastWeight}kg)
-                </button>
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    onClick={() => {
+                      const target = detailModalEx;
+                      setDetailModalEx(null);
+                      setHistoryModalEx(target);
+                    }}
+                    className="py-3 rounded-xl bg-slate-800 border border-slate-700 font-bold text-xs text-emerald-300"
+                  >
+                    📋 查看/編輯組數紀錄
+                  </button>
+                  <button
+                    onClick={() => {
+                      selectExercise(detailModalEx.id);
+                      setSelectedSplit(detailModalEx.split);
+                      setDetailModalEx(null);
+                      setActiveTab("workout");
+                    }}
+                    className="py-3 rounded-xl bg-blue-600 font-bold text-xs text-white"
+                  >
+                    🏋️ 切換訓練 ({detailModalEx.lastWeight}kg)
+                  </button>
+                </div>
               </div>
+            </div>
+          )}
+
+          {/* ==================== 單一動作組數明細彈窗 ==================== */}
+          {historyModalEx && (
+            <div
+              onClick={() => setHistoryModalEx(null)}
+              className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center p-3"
+            >
+              <div
+                onClick={e => e.stopPropagation()}
+                className="bg-slate-900 border border-slate-700 rounded-2xl w-full max-w-md p-4 space-y-3 max-h-[85vh] overflow-y-auto shadow-2xl"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <span className="px-2 py-0.5 text-[10px] font-bold rounded bg-emerald-500/20 text-emerald-300">
+                      {historyModalEx.split} · 歷史最高 PR {historyModalEx.prWeight}kg×{historyModalEx.prReps}
+                    </span>
+                    <h3 className="text-base font-extrabold text-white mt-1">{historyModalEx.name} · 組數與重量紀錄</h3>
+                  </div>
+                  <button
+                    onClick={() => setHistoryModalEx(null)}
+                    className="w-8 h-8 rounded-full bg-slate-800 text-slate-300 font-bold text-sm"
+                  >
+                    ✕
+                  </button>
+                </div>
+
+                {(() => {
+                  const exAllLogs = logs.filter(l => l.exerciseId === historyModalEx.id);
+                  const exTodayLogs = exAllLogs.filter(l => l.date === todayStr);
+                  const exTodayVol = exTodayLogs.reduce((s, i) => s + i.volume, 0);
+
+                  return (
+                    <>
+                      <div className="grid grid-cols-3 gap-2 text-center">
+                        <div className="bg-slate-950 border border-slate-800 rounded-xl p-2">
+                          <div className="text-[10px] text-slate-400">今日完成組數</div>
+                          <div className="text-sm font-black text-blue-400">{exTodayLogs.length} / {historyModalEx.targetSets || 3} 組</div>
+                        </div>
+                        <div className="bg-slate-950 border border-slate-800 rounded-xl p-2">
+                          <div className="text-[10px] text-slate-400">今日該動作容量</div>
+                          <div className="text-sm font-black text-amber-400">{exTodayVol.toLocaleString()} kg</div>
+                        </div>
+                        <div className="bg-slate-950 border border-slate-800 rounded-xl p-2">
+                          <div className="text-[10px] text-slate-400">上次紀錄</div>
+                          <div className="text-sm font-black text-emerald-400">{historyModalEx.lastWeight}kg×{historyModalEx.lastReps}</div>
+                        </div>
+                      </div>
+
+                      {exAllLogs.length === 0 ? (
+                        <div className="bg-slate-950/80 border border-slate-800 rounded-xl p-4 text-center text-xs text-slate-400 space-y-1">
+                          <div>本機目前尚無此動作的新增組數紀錄</div>
+                          <div className="text-[11px] text-slate-500">
+                            歷史基準：PR {historyModalEx.prWeight}kg × {historyModalEx.prReps}下 / 上次 {historyModalEx.lastWeight}kg × {historyModalEx.lastReps}下
+                          </div>
+                        </div>
+                      ) : (
+                        <div className="space-y-2">
+                          {exAllLogs.map((item, idx) => (
+                            <div key={item.id} className="bg-slate-950 border border-slate-800 rounded-xl p-2.5 flex items-center justify-between gap-2">
+                              <div className="min-w-0">
+                                <div className="flex items-center gap-1.5 text-xs">
+                                  <span className="px-1.5 py-0.5 rounded bg-slate-800 text-slate-300 font-mono text-[10px]">
+                                    #{exAllLogs.length - idx}
+                                  </span>
+                                  <span className="font-black text-white">{item.weight} kg × {item.reps} 下</span>
+                                  <span className="text-[10px] text-emerald-400">({item.volume}kg)</span>
+                                </div>
+                                <div className="text-[10px] text-slate-400 mt-0.5 truncate">
+                                  {item.date} {item.notes ? `· ${item.notes}` : ""}
+                                </div>
+                              </div>
+                              <div className="flex items-center gap-1.5 shrink-0">
+                                <button
+                                  type="button"
+                                  onClick={() => setEditingLog({ ...item })}
+                                  className="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-blue-600/25 text-blue-300 border border-blue-500/40"
+                                >
+                                  編輯
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => handleDeleteLog(item)}
+                                  className="px-2 py-1 rounded-lg text-[11px] font-bold bg-rose-950/60 text-rose-400 border border-rose-800/40"
+                                >
+                                  刪除
+                                </button>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </>
+                  );
+                })()}
+              </div>
+            </div>
+          )}
+
+          {/* ==================== 單組紀錄修改彈窗 (Key 錯修正) ==================== */}
+          {editingLog && (
+            <div
+              onClick={() => setEditingLog(null)}
+              className="fixed inset-0 z-[60] bg-black/85 backdrop-blur-sm flex items-center justify-center p-4"
+            >
+              <form
+                onClick={e => e.stopPropagation()}
+                onSubmit={handleSaveEditedLog}
+                className="bg-slate-900 border border-blue-500/50 rounded-2xl w-full max-w-sm p-4 space-y-3.5 shadow-2xl"
+              >
+                <div className="flex items-center justify-between">
+                  <div>
+                    <div className="text-[11px] text-blue-400 font-bold">✏️ 修正已記錄組數</div>
+                    <h3 className="text-base font-extrabold text-white">{editingLog.exercise}</h3>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setEditingLog(null)}
+                    className="w-7 h-7 rounded-full bg-slate-800 text-slate-300 text-xs font-bold"
+                  >
+                    ✕
+                  </button>
+                </div>
+
+                {/* 快速點選該器材插銷刻度 */}
+                {(() => {
+                  const targetEx = exercises.find(e => e.id === editingLog.exerciseId);
+                  if (!targetEx || !targetEx.steps?.length) return null;
+                  return (
+                    <div>
+                      <div className="text-[11px] text-slate-400 mb-1">點選插銷刻度快填：</div>
+                      <div className="flex gap-1.5 overflow-x-auto pb-1">
+                        {targetEx.steps.map(st => (
+                          <button
+                            key={st}
+                            type="button"
+                            onClick={() => setEditingLog(prev => ({ ...prev, weight: st }))}
+                            className={`px-2 py-1 rounded text-[11px] font-bold shrink-0 border ${
+                              Number(editingLog.weight) === st
+                                ? "bg-emerald-500/25 border-emerald-400 text-emerald-300"
+                                : "bg-slate-950 border-slate-800 text-slate-400"
+                            }`}
+                          >
+                            {st}kg
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  );
+                })()}
+
+                <div className="grid grid-cols-2 gap-2.5">
+                  <div>
+                    <label className="block text-[11px] text-slate-400 mb-1">重量 (kg)</label>
+                    <input
+                      type="number"
+                      step="0.25"
+                      value={editingLog.weight}
+                      onChange={e => setEditingLog(prev => ({ ...prev, weight: e.target.value }))}
+                      className="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-sm font-bold text-white"
+                      required
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] text-slate-400 mb-1">次數 (Reps)</label>
+                    <input
+                      type="number"
+                      min="1"
+                      value={editingLog.reps}
+                      onChange={e => setEditingLog(prev => ({ ...prev, reps: e.target.value }))}
+                      className="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-sm font-bold text-white"
+                      required
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-[11px] text-slate-400 mb-1">備註與 RPE</label>
+                  <input
+                    type="text"
+                    value={editingLog.notes || ""}
+                    onChange={e => setEditingLog(prev => ({ ...prev, notes: e.target.value }))}
+                    className="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white"
+                  />
+                </div>
+
+                <div className="flex gap-2 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => setEditingLog(null)}
+                    className="flex-1 py-2.5 rounded-xl bg-slate-800 text-xs font-bold text-slate-300"
+                  >
+                    取消
+                  </button>
+                  <button
+                    type="submit"
+                    className="flex-1 py-2.5 rounded-xl bg-emerald-500 text-xs font-black text-slate-950"
+                  >
+                    ✓ 儲存修改
+                  </button>
+                </div>
+              </form>
             </div>
           )}
 
@@ -1068,22 +1353,31 @@ RJ 的現場需求/提問：${customScenario}`;
                   </div>
                 </div>
 
-                {/* 動作示範動畫 & 要領收合控制 */}
+                {/* 動作示範動畫、組數明細 & 解剖圖控制列 */}
                 <div className="flex items-center justify-between text-xs bg-slate-950/70 px-3 py-1.5 rounded-xl border border-slate-800/80">
                   <button
                     type="button"
                     onClick={() => setShowFormGuide(v => !v)}
                     className="text-blue-300 font-bold flex items-center gap-1"
                   >
-                    <span>🎬 {showFormGuide ? "收合姿勢動畫與要領" : "展開姿勢動畫與要領"}</span>
+                    <span>🎬 {showFormGuide ? "收合動畫要領" : "展開動畫要領"}</span>
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => setDetailModalEx(currentExercise)}
-                    className="text-rose-300 font-semibold underline"
-                  >
-                    解剖肌群圖
-                  </button>
+                  <div className="flex items-center gap-2.5">
+                    <button
+                      type="button"
+                      onClick={() => setHistoryModalEx(currentExercise)}
+                      className="text-emerald-300 font-bold underline"
+                    >
+                      組數明細 ({todayLogs.filter(l => l.exerciseId === currentExercise.id).length}組)
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setDetailModalEx(currentExercise)}
+                      className="text-rose-300 font-semibold underline"
+                    >
+                      解剖圖
+                    </button>
+                  </div>
                 </div>
 
                 {showFormGuide && (
@@ -1214,11 +1508,11 @@ RJ 的現場需求/提問：${customScenario}`;
                 </button>
               </div>
 
-              {/* 今日課表排程（含器材縮圖預覽與一鍵替換） */}
+              {/* 今日課表排程（點組數標籤可直接查看/編輯該動作組數） */}
               <div className="space-y-2">
                 <div className="flex items-center justify-between px-1">
                   <h3 className="text-xs font-bold text-slate-400 uppercase tracking-wider">
-                    今日 {selectedSplit} 排程（點動作切換，點縮圖看示範）
+                    今日 {selectedSplit} 排程（點組數看明細，點縮圖看示範）
                   </h3>
                 </div>
 
@@ -1258,15 +1552,23 @@ RJ 的現場需求/提問：${customScenario}`;
                           <div className="flex items-center gap-1.5">
                             <span className="text-xs font-mono text-slate-500">#{idx + 1}</span>
                             <span className="text-sm font-bold text-white truncate">{ex.name}</span>
-                            <span className={`px-1.5 py-0.5 text-[10px] font-bold rounded shrink-0 ${
-                              completedSets >= targetSets
-                                ? "bg-emerald-500/25 text-emerald-300"
-                                : completedSets > 0
-                                  ? "bg-blue-500/20 text-blue-300"
-                                  : "bg-slate-800 text-slate-400"
-                            }`}>
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setHistoryModalEx(ex);
+                              }}
+                              className={`px-1.5 py-0.5 text-[10px] font-bold rounded shrink-0 underline ${
+                                completedSets >= targetSets
+                                  ? "bg-emerald-500/25 text-emerald-300"
+                                  : completedSets > 0
+                                    ? "bg-blue-500/20 text-blue-300"
+                                    : "bg-slate-800 text-slate-400"
+                              }`}
+                              title="點擊查看或編輯此動作組數"
+                            >
                               {completedSets}/{targetSets}組
-                            </span>
+                            </button>
                           </div>
                           <div className="text-[11px] text-slate-400 mt-0.5 truncate">
                             {ex.lastWeight}kg×{ex.lastReps}下 · PR {ex.prWeight}kg
@@ -1320,23 +1622,36 @@ RJ 的現場需求/提問：${customScenario}`;
                 })}
               </div>
 
-              {/* 今日已記錄明細 */}
+              {/* 今日已記錄明細（支援即時編輯修改與刪除） */}
               {todayLogs.length > 0 && (
                 <div className="bg-slate-900/60 border border-slate-800 rounded-2xl p-3 space-y-2">
-                  <div className="text-xs font-bold text-slate-300">今日已記錄組數 ({todayLogs.length} 組)</div>
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-bold text-slate-300">今日已記錄組數 ({todayLogs.length} 組)</span>
+                    <span className="text-[10px] text-slate-400">點「編輯」可修正重量或次數</span>
+                  </div>
                   {todayLogs.map(item => (
-                    <div key={item.id} className="flex items-center justify-between text-xs py-1.5 border-b border-slate-800/70 last:border-0">
-                      <div>
+                    <div key={item.id} className="flex items-center justify-between gap-2 text-xs py-1.5 border-b border-slate-800/70 last:border-0">
+                      <div className="min-w-0">
                         <span className="font-bold text-slate-200">{item.exercise}</span>
-                        <span className="text-slate-400 ml-2">{item.weight}kg × {item.reps}下</span>
-                        {item.notes && <span className="text-amber-400 ml-1.5">[{item.notes}]</span>}
+                        <span className="text-emerald-300 font-semibold ml-2">{item.weight}kg × {item.reps}下</span>
+                        {item.notes && <span className="text-amber-400 ml-1.5 text-[11px]">[{item.notes}]</span>}
                       </div>
-                      <button
-                        onClick={() => setLogs(prev => prev.filter(l => l.id !== item.id))}
-                        className="text-rose-400 px-1.5"
-                      >
-                        刪除
-                      </button>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => setEditingLog({ ...item })}
+                          className="px-2 py-0.5 rounded bg-blue-500/20 text-blue-300 font-bold text-[11px] border border-blue-500/30"
+                        >
+                          編輯
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteLog(item)}
+                          className="px-1.5 py-0.5 text-rose-400 text-[11px]"
+                        >
+                          刪除
+                        </button>
+                      </div>
                     </div>
                   ))}
                 </div>
@@ -1423,7 +1738,7 @@ RJ 的現場需求/提問：${customScenario}`;
                 className="w-full bg-slate-900 border border-slate-800 rounded-xl px-3.5 py-2.5 text-xs text-white"
               />
 
-              {/* 圖文器材動作庫卡片（點擊可看起止動畫與解剖熱點圖） */}
+              {/* 圖文器材動作庫卡片 */}
               <div className="space-y-2.5">
                 {exercises
                   .filter(ex => ex.name.includes(searchQuery) || ex.split.includes(searchQuery) || (ex.muscle && ex.muscle.includes(searchQuery)))
@@ -1454,7 +1769,7 @@ RJ 的現場需求/提問：${customScenario}`;
                           <span className="text-emerald-400 font-semibold">1RM：{calc1RM(ex.prWeight, ex.prReps)}kg</span>
                         </div>
                         <div className="text-[10px] text-slate-400 truncate">
-                          刻度：{ex.steps.join(" / ")} kg · 點擊看動畫
+                          刻度：{ex.steps.join(" / ")} kg · 點擊看動畫或組數
                         </div>
                       </div>
                     </div>
