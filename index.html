@@ -126,7 +126,6 @@
 
       // Apps Script 同步設定
       const [gasUrl, setGasUrl] = useState(() => localStorage.getItem("rj_gym_gas_url") || "");
-      const [syncStatus, setSyncStatus] = useState("");
       const [toastMsg, setToastMsg] = useState("");
 
       useEffect(() => {
@@ -285,13 +284,11 @@
       const todayVolume = useMemo(() => todayLogs.reduce((acc, l) => acc + l.volume, 0), [todayLogs]);
 
       const exportCSV = () => {
-        const header = "日期,訓練部位,動作名稱,負重模式,重量 (kg),組數,次數,訓練容量 (kg),備註與PR
-";
+        const header = "日期,訓練部位,動作名稱,負重模式,重量 (kg),組數,次數,訓練容量 (kg),備註與PR\n";
         const rows = logs.map(l =>
           `${l.date},${l.split},${l.exercise},${l.mode},${l.weight},${l.sets},${l.reps},${l.volume},"${l.notes}"`
-        ).join("
-");
-        const blob = new Blob(["﻿" + header + rows], { type: "text/csv;charset=utf-8;" });
+        ).join("\n");
+        const blob = new Blob(["\uFEFF" + header + rows], { type: "text/csv;charset=utf-8;" });
         const url = URL.createObjectURL(blob);
         const a = document.createElement("a");
         a.href = url;
@@ -302,9 +299,8 @@
 
       const copyTSV = () => {
         const rows = logs.map(l =>
-          `${l.date}	${l.split}	${l.exercise}	${l.mode}	${l.weight}	${l.sets}	${l.reps}	${l.volume}	${l.notes}`
-        ).join("
-");
+          `${l.date}\t${l.split}\t${l.exercise}\t${l.mode}\t${l.weight}\t${l.sets}\t${l.reps}\t${l.volume}\t${l.notes}`
+        ).join("\n");
         navigator.clipboard.writeText(rows);
         showToast("📋 已複製 TSV 格式，可直接貼入 Google Sheets");
       };
