@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <meta name="apple-mobile-web-app-title" content="健身教練 V2.5" />
-  <title>My AI Fitness Coach V2.5 (Gemini Live)</title>
+  <meta name="apple-mobile-web-app-title" content="健身教練 V4" />
+  <title>My AI Fitness Coach V4.0 (OpenGym Full Edition)</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
   <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
@@ -30,38 +30,211 @@
   <script type="text/babel">
     const { useState, useEffect, useMemo } = React;
 
-    // 內建健身工廠器材動作庫（含插銷刻度與歷史 PR 基準）
+    // 開源健身圖庫 CDN (yuhonas/free-exercise-db - Public Domain 動作起止姿勢圖)
+    const IMG_CDN = "https://raw.githubusercontent.com/yuhonas/free-exercise-db/main/exercises";
+
+    // 完整融合 OpenGym 結構化動作庫（含起止動畫圖組、肌群解剖熱點、操作要領、健身工廠插銷刻度與你的個人 PR）
     const INITIAL_EXERCISES = [
-      // 胸/三頭
-      { id: "chest_press", name: "坐姿器械胸推", split: "胸/三頭", mode: "雙邊", prWeight: 68, prReps: 4, lastWeight: 64, lastReps: 4, steps: [35, 40, 45, 50, 55, 59, 61, 64, 65, 68, 70] },
-      { id: "decline_press", name: "器械下胸推舉", split: "胸/三頭", mode: "雙邊", prWeight: 80, prReps: 6, lastWeight: 70, lastReps: 6, steps: [40, 50, 60, 62, 70, 75, 80, 85] },
-      { id: "incline_press", name: "器械上胸推舉", split: "胸/三頭", mode: "雙邊", prWeight: 45, prReps: 10, lastWeight: 45, lastReps: 10, steps: [22, 30, 36, 38, 40, 44, 45, 48, 50] },
-      { id: "pec_fly", name: "蝴蝶機夾胸飛鳥", split: "胸/三頭", mode: "雙邊", prWeight: 66, prReps: 5, lastWeight: 66, lastReps: 4, steps: [33, 35, 42.5, 47, 50, 52, 55, 57.5, 60, 61, 62.5, 65, 66, 70] },
-      { id: "low_cable_fly", name: "低位滑輪飛鳥 (金剛狼)", split: "胸/三頭", mode: "單邊", prWeight: 8.75, prReps: 12, lastWeight: 8.75, lastReps: 6, steps: [3.75, 5, 6.25, 7.5, 8.75, 10, 11.25] },
-      { id: "cable_triceps", name: "滑輪三頭下拉 (1:4細纜繩)", split: "胸/三頭", mode: "雙邊", prWeight: 18.75, prReps: 11, lastWeight: 18.75, lastReps: 6, steps: [8.75, 9, 11.25, 13.75, 16.25, 18.75, 21.25] },
-      { id: "machine_triceps", name: "器械三頭下壓 (新機台)", split: "胸/三頭", mode: "雙邊", prWeight: 45, prReps: 12, lastWeight: 45, lastReps: 12, steps: [27, 31.5, 36, 40, 40.5, 45, 49.5, 54] },
+      // ==================== 胸 / 三頭 ====================
+      {
+        id: "chest_press", name: "坐姿器械胸推", split: "胸/三頭", muscle: "胸大肌中束", secondary: "三角肌前束、肱三頭肌",
+        muscleGroupKey: "chest", equipment: "固定式器械", mode: "雙邊", targetSets: 4,
+        prWeight: 68, prReps: 4, lastWeight: 64, lastReps: 4,
+        steps: [35, 40, 45, 50, 55, 59, 61, 64, 65, 68, 70],
+        imgs: [`${IMG_CDN}/Leverage_Chest_Press/0.jpg`, `${IMG_CDN}/Leverage_Chest_Press/1.jpg`],
+        cues: ["調整座椅高度使握把對齊胸線中段", "肩胛骨後收下沉緊貼椅背，吐氣向前推至手肘微彎不鎖死", "離心下放控制 2 秒，感受胸大肌充分拉伸"]
+      },
+      {
+        id: "decline_press", name: "器械下胸推舉", split: "胸/三頭", muscle: "胸大肌下束", secondary: "肱三頭肌、三角肌前束",
+        muscleGroupKey: "chest", equipment: "固定式器械", mode: "雙邊", targetSets: 3,
+        prWeight: 80, prReps: 6, lastWeight: 70, lastReps: 6,
+        steps: [40, 50, 60, 62, 70, 75, 80, 85],
+        imgs: [`${IMG_CDN}/Leverage_Decline_Chest_Press/0.jpg`, `${IMG_CDN}/Leverage_Decline_Chest_Press/1.jpg`],
+        cues: ["推舉軌跡斜向下推，集中刺激下胸緣輪廓", "手腕保持中立不折腕，大重量時核心收緊穩定骨盆"]
+      },
+      {
+        id: "incline_press", name: "器械上胸推舉", split: "胸/三頭", muscle: "胸大肌上束", secondary: "三角肌前束、肱三頭肌",
+        muscleGroupKey: "chest", equipment: "固定式器械", mode: "雙邊", targetSets: 4,
+        prWeight: 45, prReps: 10, lastWeight: 45, lastReps: 10,
+        steps: [22, 30, 36, 38, 40, 44, 45, 48, 50],
+        imgs: [`${IMG_CDN}/Leverage_Incline_Chest_Press/0.jpg`, `${IMG_CDN}/Leverage_Incline_Chest_Press/1.jpg`],
+        cues: ["座椅略調低讓握把落在鎖骨下方 3~5 公分處", "推起時手肘略微內收，頂峰擠壓上胸 1 秒"]
+      },
+      {
+        id: "pec_fly", name: "蝴蝶機夾胸飛鳥", split: "胸/三頭", muscle: "胸大肌內側", secondary: "三角肌前束",
+        muscleGroupKey: "chest", equipment: "固定式器械", mode: "雙邊", targetSets: 4,
+        prWeight: 66, prReps: 5, lastWeight: 66, lastReps: 4,
+        steps: [33, 35, 42.5, 47, 50, 52, 55, 57.5, 60, 61, 62.5, 65, 66, 70],
+        imgs: [`${IMG_CDN}/Butterfly/0.jpg`, `${IMG_CDN}/Butterfly/1.jpg`],
+        cues: ["手肘微彎固定角度，想像用雙手肘內側互相靠近抱大樹", "打開至與軀幹平齊即可，避免過度後拉造成肩前側代償"]
+      },
+      {
+        id: "low_cable_fly", name: "低位滑輪飛鳥 (金剛狼)", split: "胸/三頭", muscle: "胸大肌上束", secondary: "三角肌前束",
+        muscleGroupKey: "chest", equipment: "滑輪纜繩", mode: "單邊", targetSets: 3,
+        prWeight: 8.75, prReps: 12, lastWeight: 8.75, lastReps: 6,
+        steps: [3.75, 5, 6.25, 7.5, 8.75, 10, 11.25],
+        imgs: [`${IMG_CDN}/Low_Cable_Crossover/0.jpg`, `${IMG_CDN}/Low_Cable_Crossover/1.jpg`],
+        cues: ["滑輪調至最低檔，雙手由下往上斜向內夾至下巴高度", "單邊負重標示，總容量自動乘 2 計算"]
+      },
+      {
+        id: "cable_triceps", name: "滑輪三頭下拉 (1:4細纜繩)", split: "胸/三頭", muscle: "肱三頭肌", secondary: "肘肌",
+        muscleGroupKey: "triceps", equipment: "滑輪纜繩", mode: "雙邊", targetSets: 3,
+        prWeight: 18.75, prReps: 11, lastWeight: 18.75, lastReps: 6,
+        steps: [8.75, 9, 11.25, 13.75, 16.25, 18.75, 21.25],
+        imgs: [`${IMG_CDN}/Triceps_Pushdown/0.jpg`, `${IMG_CDN}/Triceps_Pushdown/1.jpg`],
+        cues: ["大臂夾緊身體兩側保持垂直，僅前臂下壓", "下壓到底時手腕微外旋，徹底鎖定三頭肌外側頭"]
+      },
+      {
+        id: "machine_triceps", name: "器械三頭下壓 (新機台)", split: "胸/三頭", muscle: "肱三頭肌", secondary: "胸大肌下束",
+        muscleGroupKey: "triceps", equipment: "固定式器械", mode: "雙邊", targetSets: 3,
+        prWeight: 45, prReps: 12, lastWeight: 45, lastReps: 12,
+        steps: [27, 31.5, 36, 40, 40.5, 45, 49.5, 54],
+        imgs: [`${IMG_CDN}/Dip_Machine/0.jpg`, `${IMG_CDN}/Dip_Machine/1.jpg`],
+        cues: ["軀幹保持直立不前傾（前傾會轉移到下胸），專注肘關節伸直", "回放至前臂與大臂呈 90 度即再次發力下壓"]
+      },
 
-      // 背/二頭
-      { id: "lat_pulldown", name: "滑輪背部下拉 (傳統寬握)", split: "背/二頭", mode: "雙邊", prWeight: 50, prReps: 8, lastWeight: 50, lastReps: 5, steps: [30, 35, 40, 45, 50, 55, 60] },
-      { id: "machine_pulldown", name: "器械坐姿背部下拉", split: "背/二頭", mode: "雙邊", prWeight: 55, prReps: 12, lastWeight: 55, lastReps: 12, steps: [20, 30, 40, 45, 50, 55, 60] },
-      { id: "reverse_pulldown", name: "反握器械下拉", split: "背/二頭", mode: "雙邊", prWeight: 60, prReps: 10, lastWeight: 60, lastReps: 10, steps: [35, 40, 45, 50, 55, 60, 65] },
-      { id: "seated_row", name: "器械雙邊坐姿划船", split: "背/二頭", mode: "雙邊", prWeight: 65, prReps: 12, lastWeight: 57.5, lastReps: 10, steps: [27.5, 40, 42.5, 45, 50, 55, 57.5, 60, 65, 70] },
-      { id: "iso_row", name: "獨立器械坐姿划船", split: "背/二頭", mode: "單邊", prWeight: 25, prReps: 8, lastWeight: 25, lastReps: 8, steps: [13.75, 16.5, 17.5, 20, 21.25, 23.5, 25, 27.5] },
-      { id: "bicep_curl", name: "器械二頭彎舉", split: "背/二頭", mode: "雙邊", prWeight: 35, prReps: 8, lastWeight: 35, lastReps: 8, steps: [12.5, 20, 25, 27.5, 30, 32, 35, 37.5] },
-      { id: "cable_curl", name: "低位滑輪二頭彎舉", split: "背/二頭", mode: "雙邊", prWeight: 18.75, prReps: 10, lastWeight: 16.25, lastReps: 12, steps: [8.75, 11.25, 13.75, 16.25, 18.75, 21.25] },
+      // ==================== 背 / 二頭 ====================
+      {
+        id: "lat_pulldown", name: "滑輪背部下拉 (傳統寬握)", split: "背/二頭", muscle: "背闊肌", secondary: "大圓肌、肱二頭肌",
+        muscleGroupKey: "back", equipment: "滑輪纜繩", mode: "雙邊", targetSets: 4,
+        prWeight: 50, prReps: 8, lastWeight: 50, lastReps: 5,
+        steps: [30, 35, 40, 45, 50, 55, 60],
+        imgs: [`${IMG_CDN}/Wide-Grip_Lat_Pulldown/0.jpg`, `${IMG_CDN}/Wide-Grip_Lat_Pulldown/1.jpg`],
+        cues: ["先沉肩啟動背闊肌，手肘垂直向下拉至鎖骨上緣", "身體微後傾 10~15 度，避免甩腰借力"]
+      },
+      {
+        id: "machine_pulldown", name: "器械坐姿背部下拉", split: "背/二頭", muscle: "背闊肌", secondary: "菱形肌、肱二頭肌",
+        muscleGroupKey: "back", equipment: "固定式器械", mode: "雙邊", targetSets: 3,
+        prWeight: 55, prReps: 12, lastWeight: 55, lastReps: 12,
+        steps: [20, 30, 40, 45, 50, 55, 60],
+        imgs: [`${IMG_CDN}/Leverage_Iso_Row/0.jpg`, `${IMG_CDN}/Leverage_Iso_Row/1.jpg`],
+        cues: ["固定軌跡適合高次數充血，頂峰停頓 1 秒擠壓背部", "回放時讓肩胛骨自然上提伸展背闊肌"]
+      },
+      {
+        id: "reverse_pulldown", name: "反握器械下拉", split: "背/二頭", muscle: "背闊肌下緣", secondary: "肱二頭肌、斜方肌下束",
+        muscleGroupKey: "back", equipment: "固定式器械", mode: "雙邊", targetSets: 3,
+        prWeight: 60, prReps: 10, lastWeight: 60, lastReps: 10,
+        steps: [35, 40, 45, 50, 55, 60, 65],
+        imgs: [`${IMG_CDN}/Underhand_Cable_Pulldowns/0.jpg`, `${IMG_CDN}/Underhand_Cable_Pulldowns/1.jpg`],
+        cues: ["手肘貼近肋骨向後下方拉，能深度刺激背闊肌下緣", "二頭肌參與度較高，可承受較大負荷"]
+      },
+      {
+        id: "seated_row", name: "器械雙邊坐姿划船", split: "背/二頭", muscle: "中背肌群", secondary: "背闊肌、三角肌後束",
+        muscleGroupKey: "back", equipment: "固定式器械", mode: "雙邊", targetSets: 4,
+        prWeight: 65, prReps: 12, lastWeight: 57.5, lastReps: 10,
+        steps: [27.5, 40, 42.5, 45, 50, 55, 57.5, 60, 65, 70],
+        imgs: [`${IMG_CDN}/Seated_Cable_Rows/0.jpg`, `${IMG_CDN}/Seated_Cable_Rows/1.jpg`],
+        cues: ["胸墊緊貼胸口，向後拉時肩胛骨往中間夾緊", "挺胸不圓肩，避免斜方肌上束過度聳肩"]
+      },
+      {
+        id: "iso_row", name: "獨立器械坐姿划船", split: "背/二頭", muscle: "中背/菱形肌", secondary: "背闊肌、肱二頭肌",
+        muscleGroupKey: "back", equipment: "固定式器械", mode: "單邊", targetSets: 3,
+        prWeight: 25, prReps: 8, lastWeight: 25, lastReps: 8,
+        steps: [13.75, 16.5, 17.5, 20, 21.25, 23.5, 25, 27.5],
+        imgs: [`${IMG_CDN}/One-Arm_Dumbbell_Row/0.jpg`, `${IMG_CDN}/One-Arm_Dumbbell_Row/1.jpg`],
+        cues: ["單邊獨立軌跡可修正左右背肌力量不均", "拉到底時手肘超過軀幹平面，感受單側中背收縮"]
+      },
+      {
+        id: "bicep_curl", name: "器械二頭彎舉", split: "背/二頭", muscle: "肱二頭肌", secondary: "肱肌、前臂屈肌",
+        muscleGroupKey: "biceps", equipment: "固定式器械", mode: "雙邊", targetSets: 3,
+        prWeight: 35, prReps: 8, lastWeight: 35, lastReps: 8,
+        steps: [12.5, 20, 25, 27.5, 30, 32, 35, 37.5],
+        imgs: [`${IMG_CDN}/Machine_Bicep_Curl/0.jpg`, `${IMG_CDN}/Machine_Bicep_Curl/1.jpg`],
+        cues: ["大臂後側緊貼斜板，軸心對齊手肘關節", "下放至手肘微彎保留張力，避免完全彈直傷韌帶"]
+      },
+      {
+        id: "cable_curl", name: "低位滑輪二頭彎舉", split: "背/二頭", muscle: "肱二頭肌", secondary: "肱橈肌",
+        muscleGroupKey: "biceps", equipment: "滑輪纜繩", mode: "雙邊", targetSets: 3,
+        prWeight: 18.75, prReps: 10, lastWeight: 16.25, lastReps: 12,
+        steps: [8.75, 11.25, 13.75, 16.25, 18.75, 21.25],
+        imgs: [`${IMG_CDN}/Cable_Hammer_Curls_-_Rope_Attachment/0.jpg`, `${IMG_CDN}/Cable_Hammer_Curls_-_Rope_Attachment/1.jpg`],
+        cues: ["纜繩提供全程持續張力，頂峰收縮時小指微往外翻", "保持手肘固定在身體兩側不往前甩"]
+      },
 
-      // 肩部
-      { id: "barbell_ohp", name: "站姿槓鈴肩推", split: "肩部", mode: "雙邊", prWeight: 60, prReps: 12, lastWeight: 60, lastReps: 10, steps: [20, 30, 40, 45, 50, 55, 60, 62.5, 65] },
-      { id: "machine_shoulder_press", name: "坐姿器械肩推", split: "肩部", mode: "雙邊", prWeight: 65, prReps: 8, lastWeight: 65, lastReps: 8, steps: [30, 40, 50, 55, 60, 65, 70] },
-      { id: "cable_lateral", name: "坐姿滑輪單手側平舉", split: "肩部", mode: "單邊", prWeight: 6.25, prReps: 7, lastWeight: 6.25, lastReps: 7, steps: [2.5, 3.75, 5, 6.25, 7.5, 8.75] },
-      { id: "rear_delt_fly", name: "高位斜角滑輪後束飛鳥", split: "肩部", mode: "單邊", prWeight: 11.25, prReps: 7, lastWeight: 11.25, lastReps: 7, steps: [6.25, 8.75, 10, 11.25, 12.5] },
+      // ==================== 肩部 ====================
+      {
+        id: "barbell_ohp", name: "站姿槓鈴肩推", split: "肩部", muscle: "三角肌前束", secondary: "三角肌中束、肱三頭肌",
+        muscleGroupKey: "shoulders", equipment: "槓鈴", mode: "雙邊", targetSets: 4,
+        prWeight: 60, prReps: 12, lastWeight: 60, lastReps: 10,
+        steps: [20, 30, 40, 45, 50, 55, 60, 62.5, 65],
+        imgs: [`${IMG_CDN}/Standing_Military_Press/0.jpg`, `${IMG_CDN}/Standing_Military_Press/1.jpg`],
+        cues: ["臀部與腹肌繃緊防止腰椎過度反弓", "槓鈴垂直上推過頭頂，手肘略微朝前約 30 度保護肩關節"]
+      },
+      {
+        id: "machine_shoulder_press", name: "坐姿器械肩推", split: "肩部", muscle: "三角肌前/中束", secondary: "肱三頭肌、斜方肌",
+        muscleGroupKey: "shoulders", equipment: "固定式器械", mode: "雙邊", targetSets: 4,
+        prWeight: 65, prReps: 8, lastWeight: 65, lastReps: 8,
+        steps: [30, 40, 50, 55, 60, 65, 70],
+        imgs: [`${IMG_CDN}/Machine_Shoulder_Military_Press/0.jpg`, `${IMG_CDN}/Machine_Shoulder_Military_Press/1.jpg`],
+        cues: ["下放至握把與耳朵或下巴平齊即可，避免肩關節過度擠壓", "推起時保持沉肩，不聳肩借力"]
+      },
+      {
+        id: "cable_lateral", name: "坐姿滑輪單手側平舉", split: "肩部", muscle: "三角肌中束", secondary: "岡上肌",
+        muscleGroupKey: "shoulders", equipment: "滑輪纜繩", mode: "單邊", targetSets: 4,
+        prWeight: 6.25, prReps: 7, lastWeight: 6.25, lastReps: 7,
+        steps: [2.5, 3.75, 5, 6.25, 7.5, 8.75],
+        imgs: [`${IMG_CDN}/Cable_Seated_Lateral_Raise/0.jpg`, `${IMG_CDN}/Cable_Seated_Lateral_Raise/1.jpg`],
+        cues: ["手肘微彎引導手臂向兩側抬起至與肩同高", "離心下放慢速控制，單邊負重自動乘 2 計入總容量"]
+      },
+      {
+        id: "rear_delt_fly", name: "高位斜角滑輪後束飛鳥", split: "肩部", muscle: "三角肌後束", secondary: "菱形肌、斜方肌中束",
+        muscleGroupKey: "shoulders", equipment: "滑輪纜繩", mode: "單邊", targetSets: 3,
+        prWeight: 11.25, prReps: 7, lastWeight: 11.25, lastReps: 7,
+        steps: [6.25, 8.75, 10, 11.25, 12.5],
+        imgs: [`${IMG_CDN}/Cable_Rear_Delt_Fly/0.jpg`, `${IMG_CDN}/Cable_Rear_Delt_Fly/1.jpg`],
+        cues: ["由上往下斜向 45 度拉開，沿著後束肌纖維方向發力", "肩胛骨保持穩定不內夾，專注後肩孤立收縮"]
+      },
 
-      // 腿部/核心
-      { id: "leg_press", name: "斜躺腿推舉機 (Leg Press)", split: "腿部/核心", mode: "雙邊", prWeight: 120, prReps: 12, lastWeight: 100, lastReps: 12, steps: [40, 60, 80, 100, 120, 140, 160] },
-      { id: "hack_squat", name: "哈克深蹲機 (Hack Squat)", split: "腿部/核心", mode: "雙邊", prWeight: 80, prReps: 10, lastWeight: 70, lastReps: 10, steps: [20, 40, 60, 70, 80, 90, 100] },
-      { id: "leg_extension", name: "坐姿腿屈伸機 (股四頭)", split: "腿部/核心", mode: "雙邊", prWeight: 55, prReps: 12, lastWeight: 50, lastReps: 12, steps: [25, 35, 45, 50, 55, 60, 65] },
-      { id: "leg_curl", name: "俯臥/坐姿腿後勾機", split: "腿部/核心", mode: "雙邊", prWeight: 45, prReps: 12, lastWeight: 40, lastReps: 12, steps: [20, 30, 35, 40, 45, 50] },
-      { id: "ab_crunch", name: "器械負重捲腹機", split: "腿部/核心", mode: "雙邊", prWeight: 45, prReps: 15, lastWeight: 40, lastReps: 15, steps: [20, 30, 35, 40, 45, 50, 55] }
+      // ==================== 腿部 / 核心 ====================
+      {
+        id: "leg_press", name: "斜躺腿推舉機 (Leg Press)", split: "腿部/核心", muscle: "股四頭/臀大肌", secondary: "腿後腱肌群",
+        muscleGroupKey: "legs", equipment: "固定式器械", mode: "雙邊", targetSets: 4,
+        prWeight: 120, prReps: 12, lastWeight: 100, lastReps: 12,
+        steps: [40, 60, 80, 100, 120, 140, 160],
+        imgs: [`${IMG_CDN}/Leg_Press/0.jpg`, `${IMG_CDN}/Leg_Press/1.jpg`],
+        cues: ["下放至大腿貼近胸口但下背與尾椎絕不離開靠墊", "推起至膝蓋微彎即停，嚴禁膝關節完全鎖死"]
+      },
+      {
+        id: "hack_squat", name: "哈克深蹲機 (Hack Squat)", split: "腿部/核心", muscle: "股四頭肌", secondary: "臀大肌",
+        muscleGroupKey: "legs", equipment: "固定式器械", mode: "雙邊", targetSets: 4,
+        prWeight: 80, prReps: 10, lastWeight: 70, lastReps: 10,
+        steps: [20, 40, 60, 70, 80, 90, 100],
+        imgs: [`${IMG_CDN}/Hack_Squat/0.jpg`, `${IMG_CDN}/Hack_Squat/1.jpg`],
+        cues: ["雙腳踩踏板中下方可更集中刺激股四頭肌", "膝蓋方向與腳尖一致，全程背部緊貼靠墊"]
+      },
+      {
+        id: "leg_extension", name: "坐姿腿屈伸機 (股四頭)", split: "腿部/核心", muscle: "股四頭肌", secondary: "股直肌",
+        muscleGroupKey: "legs", equipment: "固定式器械", mode: "雙邊", targetSets: 3,
+        prWeight: 55, prReps: 12, lastWeight: 50, lastReps: 12,
+        steps: [25, 35, 45, 50, 55, 60, 65],
+        imgs: [`${IMG_CDN}/Leg_Extensions/0.jpg`, `${IMG_CDN}/Leg_Extensions/1.jpg`],
+        cues: ["膝關節軸心對齊機台轉軸紅點，腳踝靠墊位於腳背上方", "踢直頂峰停頓 1 秒，感受股四頭肌強烈收縮"]
+      },
+      {
+        id: "leg_curl", name: "俯臥/坐姿腿後勾機", split: "腿部/核心", muscle: "腿後腱肌群", secondary: "腓腸肌",
+        muscleGroupKey: "legs", equipment: "固定式器械", mode: "雙邊", targetSets: 3,
+        prWeight: 45, prReps: 12, lastWeight: 40, lastReps: 12,
+        steps: [20, 30, 35, 40, 45, 50],
+        imgs: [`${IMG_CDN}/Lying_Leg_Curls/0.jpg`, `${IMG_CDN}/Lying_Leg_Curls/1.jpg`],
+        cues: ["勾起時骨盆緊貼墊子不翹臀，避免下背代償", "離心回放慢速控制 2~3 秒"]
+      },
+      {
+        id: "ab_crunch", name: "器械負重捲腹機", split: "腿部/核心", muscle: "腹直肌", secondary: "腹內外斜肌",
+        muscleGroupKey: "core", equipment: "固定式器械", mode: "雙邊", targetSets: 3,
+        prWeight: 45, prReps: 15, lastWeight: 40, lastReps: 15,
+        steps: [20, 30, 35, 40, 45, 50, 55],
+        imgs: [`${IMG_CDN}/Ab_Crunch_Machine/0.jpg`, `${IMG_CDN}/Ab_Crunch_Machine/1.jpg`],
+        cues: ["吐氣將胸口往肚臍方向捲曲，不是用髖關節往前拉", "回放時保持腹肌張力不讓配重片完全撞底"]
+      }
+    ];
+
+    const PRESET_TEMPLATES = [
+      { id: "tpl_chest_heavy", name: "胸/三頭 · 大重量突破日", split: "胸/三頭", desc: "先平推衝 PR，接下胸與蝴蝶機吃滿張力", ids: ["chest_press", "decline_press", "incline_press", "pec_fly", "machine_triceps"] },
+      { id: "tpl_chest_upper", name: "胸/三頭 · 上胸飽滿充血日", split: "胸/三頭", desc: "上胸優先啟動，搭配金剛狼飛鳥與細纜繩三頭", ids: ["incline_press", "low_cable_fly", "chest_press", "pec_fly", "cable_triceps"] },
+      { id: "tpl_back_width", name: "背/二頭 · 背闊寬度優先日", split: "背/二頭", desc: "寬握與反握下拉主導，雙邊與單邊划船收尾", ids: ["lat_pulldown", "reverse_pulldown", "seated_row", "iso_row", "bicep_curl"] },
+      { id: "tpl_back_thick", name: "背/二頭 · 中背厚度划船日", split: "背/二頭", desc: "體力最佳時先做雙邊與單邊划船，再接器械下拉", ids: ["seated_row", "iso_row", "machine_pulldown", "lat_pulldown", "cable_curl"] },
+      { id: "tpl_shoulder", name: "肩部 · 3D 三角肌立體日", split: "肩部", desc: "器械與槓鈴肩推打底，滑輪單手側平舉與後束精雕", ids: ["machine_shoulder_press", "barbell_ohp", "cable_lateral", "rear_delt_fly", "cable_triceps"] },
+      { id: "tpl_legs", name: "腿部/核心 · 股四頭與腿後平衡", split: "腿部/核心", desc: "腿推與哈克深蹲主攻，腿屈伸、腿後勾與捲腹收尾", ids: ["leg_press", "hack_squat", "leg_extension", "leg_curl", "ab_crunch"] }
     ];
 
     const DEFAULT_ROUTINES = {
@@ -80,11 +253,136 @@
       { month: "12月", chest: 68, fly: 66, decline: 80, row: 65, curl: 35 }
     ];
 
+    const calc1RM = (w, r) => {
+      if (!w || !r) return 0;
+      if (r === 1) return w;
+      return Math.round(w * (36 / (37 - Math.min(r, 36))) * 10) / 10;
+    };
+
+    // OpenGym 風格人體肌群解剖熱點圖 SVG 元件
+    function MuscleHeatmapSVG({ groupKey }) {
+      const isChest = groupKey === "chest";
+      const isBack = groupKey === "back";
+      const isShoulders = groupKey === "shoulders";
+      const isBiceps = groupKey === "biceps";
+      const isTriceps = groupKey === "triceps";
+      const isLegs = groupKey === "legs";
+      const isCore = groupKey === "core";
+
+      return (
+        <div className="flex items-center gap-2 bg-slate-950/90 border border-slate-800 rounded-xl p-2">
+          <svg viewBox="0 0 120 110" className="w-24 h-20 shrink-0">
+            {/* 正面輪廓 */}
+            <g transform="translate(8, 5)">
+              <text x="20" y="6" fontSize="6" fill="#64748b" textAnchor="middle">正面</text>
+              <circle cx="20" cy="15" r="5" fill="#334155" />
+              {/* 肩部前/中束 */}
+              <circle cx="11" cy="24" r="3.5" fill={isShoulders ? "#f43f5e" : "#334155"} />
+              <circle cx="29" cy="24" r="3.5" fill={isShoulders ? "#f43f5e" : "#334155"} />
+              {/* 胸大肌 */}
+              <rect x="13" y="22" width="6.5" height="7" rx="2" fill={isChest ? "#f43f5e" : "#334155"} />
+              <rect x="20.5" y="22" width="6.5" height="7" rx="2" fill={isChest ? "#f43f5e" : "#334155"} />
+              {/* 二頭肌 */}
+              <rect x="7.5" y="28" width="3.5" height="10" rx="1.5" fill={isBiceps ? "#f43f5e" : "#334155"} />
+              <rect x="29" y="28" width="3.5" height="10" rx="1.5" fill={isBiceps ? "#f43f5e" : "#334155"} />
+              {/* 核心腹肌 */}
+              <rect x="14.5" y="30" width="11" height="14" rx="2" fill={isCore ? "#f43f5e" : "#334155"} />
+              {/* 股四頭肌 */}
+              <rect x="13.5" y="46" width="5.5" height="22" rx="2" fill={isLegs ? "#f43f5e" : "#334155"} />
+              <rect x="21" y="46" width="5.5" height="22" rx="2" fill={isLegs ? "#f43f5e" : "#334155"} />
+              {/* 小腿 */}
+              <rect x="14.5" y="70" width="4" height="18" rx="1.5" fill="#1e293b" />
+              <rect x="21.5" y="70" width="4" height="18" rx="1.5" fill="#1e293b" />
+            </g>
+
+            {/* 背面輪廓 */}
+            <g transform="translate(68, 5)">
+              <text x="20" y="6" fontSize="6" fill="#64748b" textAnchor="middle">背面</text>
+              <circle cx="20" cy="15" r="5" fill="#334155" />
+              {/* 後肩 */}
+              <circle cx="11" cy="24" r="3.5" fill={isShoulders ? "#f43f5e" : "#334155"} />
+              <circle cx="29" cy="24" r="3.5" fill={isShoulders ? "#f43f5e" : "#334155"} />
+              {/* 背闊與中背 */}
+              <path d="M13,22 L27,22 L24,42 L16,42 Z" fill={isBack ? "#f43f5e" : "#334155"} />
+              {/* 三頭肌 */}
+              <rect x="7.5" y="28" width="3.5" height="10" rx="1.5" fill={isTriceps ? "#f43f5e" : "#334155"} />
+              <rect x="29" y="28" width="3.5" height="10" rx="1.5" fill={isTriceps ? "#f43f5e" : "#334155"} />
+              {/* 臀與腿後 */}
+              <rect x="13.5" y="44" width="5.5" height="24" rx="2" fill={isLegs ? "#f43f5e" : "#334155"} />
+              <rect x="21" y="44" width="5.5" height="24" rx="2" fill={isLegs ? "#f43f5e" : "#334155"} />
+              {/* 小腿 */}
+              <rect x="14.5" y="70" width="4" height="18" rx="1.5" fill="#1e293b" />
+              <rect x="21.5" y="70" width="4" height="18" rx="1.5" fill="#1e293b" />
+            </g>
+          </svg>
+          <div className="text-[11px] space-y-1">
+            <div className="text-rose-400 font-bold">● 主導發力肌群標示</div>
+            <div className="text-slate-300 font-semibold">器材類型與生物力學解剖參考</div>
+            <div className="text-[10px] text-slate-400">紅色高亮區域為主要徵召肌纖維</div>
+          </div>
+        </div>
+      );
+    }
+
+    // 動作雙圖動態示範播放器（起始姿勢 <-> 頂峰收縮交替動畫）
+    function ExerciseAnimator({ exercise, compact = false }) {
+      const [frame, setFrame] = useState(0);
+      const [playing, setPlaying] = useState(true);
+      const [imgError, setImgError] = useState(false);
+
+      useEffect(() => {
+        setFrame(0);
+        setImgError(false);
+      }, [exercise?.id]);
+
+      useEffect(() => {
+        if (!playing || !exercise?.imgs || exercise.imgs.length < 2) return;
+        const timer = setInterval(() => {
+          setFrame(f => (f === 0 ? 1 : 0));
+        }, 900);
+        return () => clearInterval(timer);
+      }, [playing, exercise?.id]);
+
+      const imgs = exercise?.imgs || [];
+      if (imgs.length === 0 || imgError) {
+        return (
+          <div className="bg-slate-950 border border-slate-800 rounded-xl p-3 text-center text-xs text-slate-400">
+            🏋️ {exercise?.name}（自訂器材・無內建示範圖）
+          </div>
+        );
+      }
+
+      return (
+        <div className="relative bg-white rounded-xl overflow-hidden border border-slate-700">
+          <img
+            src={imgs[frame]}
+            alt={exercise.name}
+            onError={() => setImgError(true)}
+            className={`w-full object-contain bg-white transition-opacity duration-200 ${compact ? "h-36" : "h-44"}`}
+          />
+          <div className="absolute top-2 left-2 flex items-center gap-1.5">
+            <span className={`px-2 py-0.5 rounded text-[10px] font-extrabold shadow ${
+              frame === 0 ? "bg-slate-900/85 text-slate-200" : "bg-emerald-600/95 text-white"
+            }`}>
+              {frame === 0 ? "1/2 起始預備姿勢" : "2/2 頂峰收縮位置"}
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setPlaying(p => !p)}
+            className="absolute bottom-2 right-2 px-2.5 py-1 rounded-lg bg-slate-900/85 text-white text-[10px] font-bold backdrop-blur"
+          >
+            {playing ? "⏸ 暫停動畫" : "▶ 播放動畫"}
+          </button>
+        </div>
+      );
+    }
+
     function App() {
       const [activeTab, setActiveTab] = useState("workout");
       const [exercises, setExercises] = useState(() => {
         try {
-          const saved = localStorage.getItem("rj_gym_exercises_v2");
+          const saved = localStorage.getItem("rj_gym_exercises_v4");
           return saved ? JSON.parse(saved) : INITIAL_EXERCISES;
         } catch { return INITIAL_EXERCISES; }
       });
@@ -107,15 +405,18 @@
       const [activeExId, setActiveExId] = useState("incline_press");
       const [weight, setWeight] = useState(45);
       const [reps, setReps] = useState(10);
+      const [rpe, setRpe] = useState(8);
       const [isDropSet, setIsDropSet] = useState(false);
       const [noteInput, setNoteInput] = useState("");
+      const [showFormGuide, setShowFormGuide] = useState(true);
 
       // 休息倒數計時器
       const [restSeconds, setRestSeconds] = useState(0);
       const [restPreset, setRestPreset] = useState(90);
 
-      // 換器材/調整彈窗狀態
+      // 換器材與詳情彈窗狀態
       const [swapTargetIndex, setSwapTargetIndex] = useState(null);
+      const [detailModalEx, setDetailModalEx] = useState(null);
 
       // 動作庫搜尋與新增
       const [searchQuery, setSearchQuery] = useState("");
@@ -138,10 +439,10 @@
           return saved ? JSON.parse(saved) : null;
         } catch { return null; }
       });
-      const [autoCoachAfterSet, setAutoCoachAfterSet] = useState(true);
+      const [autoCoachAfterSet, setAutoCoachAfterSet] = useState(false);
 
       useEffect(() => {
-        localStorage.setItem("rj_gym_exercises_v2", JSON.stringify(exercises));
+        localStorage.setItem("rj_gym_exercises_v4", JSON.stringify(exercises));
       }, [exercises]);
 
       useEffect(() => {
@@ -162,7 +463,7 @@
 
       const showToast = (msg) => {
         setToastMsg(msg);
-        setTimeout(() => setToastMsg(""), 2800);
+        setTimeout(() => setToastMsg(""), 3000);
       };
 
       const currentExercise = useMemo(
@@ -209,10 +510,24 @@
       const todayLogs = useMemo(() => logs.filter(l => l.date === todayStr), [logs, todayStr]);
       const todayVolume = useMemo(() => todayLogs.reduce((acc, l) => acc + l.volume, 0), [todayLogs]);
 
-      // 呼叫 Gemini 2.5 Flash 取得即時排程與現場配重建議
+      const resolveExerciseId = (rawIdOrName, fallbackSplit) => {
+        if (!rawIdOrName) return null;
+        const clean = String(rawIdOrName).trim().toLowerCase();
+        const exactById = exercises.find(e => e.id.toLowerCase() === clean);
+        if (exactById) return exactById.id;
+        const exactByName = exercises.find(e => e.name.toLowerCase() === clean);
+        if (exactByName) return exactByName.id;
+        const fuzzy = exercises.find(e => e.name.toLowerCase().includes(clean) || clean.includes(e.name.toLowerCase()));
+        if (fuzzy) return fuzzy.id;
+        if (fallbackSplit && DEFAULT_ROUTINES[fallbackSplit]) {
+          return DEFAULT_ROUTINES[fallbackSplit][0];
+        }
+        return null;
+      };
+
       const askGeminiCoach = async (customScenario, latestLogsOverride = null) => {
         if (!geminiApiKey.trim()) {
-          showToast("⚠️ 請先在底部「AI / 雲端設定」貼上免費 Gemini API Key");
+          showToast("⚠️ 請先在底部「AI/雲端設定」貼上 Gemini API Key");
           setActiveTab("sync");
           return;
         }
@@ -224,40 +539,40 @@
         ).join("\n") || "尚無本機新紀錄（基準：2026-12-08 剛完成胸/三頭訓練：上胸45kgx10、坐姿胸推64kgx4、蝴蝶機66kgx4、下胸70kgx6、滑輪三頭18.75kgx6）";
 
         const exerciseCatalog = exercises.map(e =>
-          `${e.id} | ${e.name} | 部位:${e.split} | PR:${e.prWeight}kgx${e.prReps} | 上次:${e.lastWeight}kgx${e.lastReps} | 刻度:[${e.steps.join(",")}]`
+          `id="${e.id}" | 名稱="${e.name}" | 部位="${e.split}" | PR=${e.prWeight}kgx${e.prReps} | 上次=${e.lastWeight}kgx${e.lastReps} | 插銷刻度=[${e.steps.join(",")}]`
         ).join("\n");
 
         const systemInstruction = `你是 RJ（謝任傑，32歲，181cm，在健身工廠重訓）的專屬即時 AI 重訓教練。
-你的任務是根據他的最近訓練紀錄、今日已執行組數、器材插銷刻度，以及他的現場提問，給出精準、簡短、可一鍵套用的訓練決策。
+你的任務是根據他的需求、最近訓練紀錄與器材插銷刻度，直接決定今天最適合的課表並立刻更新 App 畫面。
 規則：
-1. 優先避免連續兩天轟炸同一肌群（例如前一天練胸/三頭，今天就排背/二頭或肩部/腿部）。
-2. 所有建議重量必須嚴格貼合該器材的「插銷刻度」。
-3. 若前幾組次數明顯下滑（如 4下掉到 2下），建議降重 10~15% 吃滿肌肥大或接遞減組，不要盲目硬扛。
-4. 若他說某台器材有人或部位不適，立刻從動作庫挑選同肌群替代動作並重排今日課表。
-5. 必須只回傳純 JSON（不要包 markdown \`\`\`json 標記），格式如下：
+1. 如果 RJ 明確說「我想練胸」、「今天練背」、「排肩部」等指定部位，必須嚴格把 recommendedSplit 設為他指定的部位（例如「胸/三頭」），並從動作庫挑選 5 個該部位的動作 id 放進 recommendedRoutineIds！
+2. 如果他沒有指定部位（例如「自動排今天課表」），才根據歷史紀錄避開前一天剛練的肌群。
+3. 所有建議重量必須嚴格貼合該器材的「插銷刻度」。
+4. recommendedRoutineIds 陣列裡必須填寫動作庫裡的 exact id（例如 "incline_press", "chest_press"）。
+5. 必須只回傳純 JSON（不要包 markdown），格式如下：
 {
-  "headline": "一句話結論（20字內，例如：今日主攻背/二頭，先做反握下拉啟動）",
+  "headline": "一句話結論（20字內）",
   "coachingTip": "具體配重、組數、休息秒數與原因說明（60~100字內，繁體中文）",
-  "recommendedSplit": "胸/三頭 或 背/二頭 或 肩部 或 腿部/核心",
-  "recommendedRoutineIds": ["動作id1", "動作id2", "動作id3", "動作id4", "動作id5"],
+  "recommendedSplit": "胸/三頭",
+  "recommendedRoutineIds": ["incline_press", "chest_press", "pec_fly", "decline_press", "machine_triceps"],
   "nextSetAdjustment": {
-    "exerciseId": "建議接下來執行的動作id",
-    "weight": 50,
-    "reps": 8,
+    "exerciseId": "incline_press",
+    "weight": 45,
+    "reps": 10,
     "restSeconds": 90
   }
 }`;
 
         const userMessage = `目前日期：${todayStr}
 目前選擇部位：${selectedSplit}
-目前選定動作：${currentExercise.name} (${currentExercise.id})，面板設定 ${weight}kg x ${reps}下
+目前選定動作：${currentExercise.name} (${currentExercise.id})，面板設定 ${weight}kg x ${reps}下 (RPE ${rpe})
 今日已完成組數 (${todayLogs.length}組)：
 ${todayLogs.map(l => `- ${l.exercise} ${l.weight}kg x ${l.reps}下 [${l.notes}]`).join("\n") || "尚未開始"}
 
 近期歷史紀錄：
 ${recentLogsSummary}
 
-可用器材動作庫（含 exact id 與插銷刻度）：
+可用器材動作庫（請務必使用雙引號內的 exact id）：
 ${exerciseCatalog}
 
 RJ 的現場需求/提問：${customScenario}`;
@@ -272,7 +587,7 @@ RJ 的現場需求/提問：${customScenario}`;
                 systemInstruction: { parts: [{ text: systemInstruction }] },
                 contents: [{ role: "user", parts: [{ text: userMessage }] }],
                 generationConfig: {
-                  temperature: 0.4,
+                  temperature: 0.3,
                   responseMimeType: "application/json"
                 }
               })
@@ -284,12 +599,54 @@ RJ 的現場需求/提問：${customScenario}`;
             throw new Error(data.error?.message || "API 呼叫失敗");
           }
 
-          const rawText = data.candidates?.[0]?.content?.parts?.[0]?.text || "{}";
+          let rawText = data.candidates?.[0]?.content?.parts?.[0]?.text || "{}";
+          rawText = rawText.replace(/^```json\s*/i, "").replace(/```\s*$/i, "").trim();
           const parsed = JSON.parse(rawText);
-          setAiAdvice(parsed);
-          localStorage.setItem("rj_gym_last_ai_advice", JSON.stringify(parsed));
+
+          let targetSplit = parsed.recommendedSplit;
+          if (!DEFAULT_ROUTINES[targetSplit]) {
+            if (customScenario.includes("胸") || customScenario.includes("三頭")) targetSplit = "胸/三頭";
+            else if (customScenario.includes("背") || customScenario.includes("二頭")) targetSplit = "背/二頭";
+            else if (customScenario.includes("肩")) targetSplit = "肩部";
+            else if (customScenario.includes("腿") || customScenario.includes("腹")) targetSplit = "腿部/核心";
+            else targetSplit = selectedSplit;
+          }
+
+          let validIds = [];
+          if (Array.isArray(parsed.recommendedRoutineIds)) {
+            validIds = parsed.recommendedRoutineIds
+              .map(raw => resolveExerciseId(raw, targetSplit))
+              .filter(Boolean);
+            validIds = [...new Set(validIds)];
+          }
+          if (validIds.length === 0) {
+            validIds = DEFAULT_ROUTINES[targetSplit] || routines[selectedSplit];
+          }
+
+          setSelectedSplit(targetSplit);
+          setRoutines(prev => ({ ...prev, [targetSplit]: validIds }));
+
+          const adj = parsed.nextSetAdjustment || {};
+          const resolvedFirstId = resolveExerciseId(adj.exerciseId, targetSplit) || validIds[0];
+          const targetExObj = exercises.find(e => e.id === resolvedFirstId);
+          if (targetExObj) {
+            setActiveExId(targetExObj.id);
+            setWeight(typeof adj.weight === "number" && adj.weight > 0 ? adj.weight : targetExObj.lastWeight);
+            setReps(typeof adj.reps === "number" && adj.reps > 0 ? adj.reps : targetExObj.lastReps);
+          }
+          if (typeof adj.restSeconds === "number" && adj.restSeconds > 0) {
+            setRestPreset(adj.restSeconds);
+          }
+
+          const enrichedAdvice = {
+            ...parsed,
+            recommendedSplit: targetSplit,
+            recommendedRoutineIds: validIds
+          };
+          setAiAdvice(enrichedAdvice);
+          localStorage.setItem("rj_gym_last_ai_advice", JSON.stringify(enrichedAdvice));
           setAiPrompt("");
-          showToast("🤖 Gemini 教練已更新今日建議！");
+          showToast(`🤖 已自動切換為「${targetSplit}」並更新下方課表！`);
         } catch (err) {
           console.error(err);
           showToast(`❌ AI 連線失敗：${err.message}`);
@@ -298,30 +655,11 @@ RJ 的現場需求/提問：${customScenario}`;
         }
       };
 
-      // 一鍵套用 AI 推薦的課表與下一組配重
-      const applyAiRecommendation = () => {
-        if (!aiAdvice) return;
-        const targetSplit = aiAdvice.recommendedSplit;
-        if (targetSplit && DEFAULT_ROUTINES[targetSplit]) {
-          setSelectedSplit(targetSplit);
-          if (Array.isArray(aiAdvice.recommendedRoutineIds) && aiAdvice.recommendedRoutineIds.length > 0) {
-            const validIds = aiAdvice.recommendedRoutineIds.filter(id => exercises.some(e => e.id === id));
-            if (validIds.length > 0) {
-              setRoutines(prev => ({ ...prev, [targetSplit]: validIds }));
-            }
-          }
-        }
-        if (aiAdvice.nextSetAdjustment) {
-          const adj = aiAdvice.nextSetAdjustment;
-          const targetEx = exercises.find(e => e.id === adj.exerciseId);
-          if (targetEx) {
-            setActiveExId(targetEx.id);
-          }
-          if (typeof adj.weight === "number") setWeight(adj.weight);
-          if (typeof adj.reps === "number") setReps(adj.reps);
-          if (typeof adj.restSeconds === "number") setRestPreset(adj.restSeconds);
-        }
-        showToast("✅ 已一鍵套用 AI 教練排程與目標配重！");
+      const applyPresetTemplate = (tpl) => {
+        setSelectedSplit(tpl.split);
+        setRoutines(prev => ({ ...prev, [tpl.split]: tpl.ids }));
+        selectExercise(tpl.ids[0]);
+        showToast(`📋 已套用模板：${tpl.name}`);
       };
 
       const handleLogSet = async () => {
@@ -329,6 +667,7 @@ RJ 的現場需求/提問：${customScenario}`;
         const autoNote = [
           isNewPR ? "🔥 全新 PR！" : "",
           isDropSet ? "遞減組" : "",
+          `RPE ${rpe}`,
           noteInput.trim()
         ].filter(Boolean).join(" | ");
 
@@ -343,13 +682,12 @@ RJ 的現場需求/提問：${customScenario}`;
           sets: 1,
           reps: Number(reps),
           volume: Number(volume.toFixed(2)),
-          notes: autoNote || "正式組"
+          notes: autoNote
         };
 
         const updatedLogs = [newEntry, ...logs];
         setLogs(updatedLogs);
 
-        // 更新該動作上次重量與 PR
         setExercises(prev => prev.map(ex => {
           if (ex.id !== currentExercise.id) return ex;
           const hitWeightPR = weight > ex.prWeight;
@@ -366,7 +704,6 @@ RJ 的現場需求/提問：${customScenario}`;
         setRestSeconds(restPreset);
         showToast(isNewPR ? `🔥 破紀錄！已寫入 ${currentExercise.name} ${weight}kg x ${reps}` : `✅ 已記錄 ${currentExercise.name} ${weight}kg x ${reps}`);
 
-        // 背景同步 Google Sheets
         if (gasUrl.trim()) {
           try {
             await fetch(gasUrl.trim(), {
@@ -380,10 +717,9 @@ RJ 的現場需求/提問：${customScenario}`;
           }
         }
 
-        // 若有設定 Gemini Key 且開啟自動教練點評，休息時間自動分析下一組該怎麼調整
         if (geminiApiKey.trim() && autoCoachAfterSet) {
           askGeminiCoach(
-            `我剛完成一組 ${currentExercise.name} ${weight}kg x ${reps}下。請根據疲勞度與表現，告訴我下一組（或下一動）應該維持重量、加重量還是降重，以及建議次數與休息時間。`,
+            `我剛完成一組 ${currentExercise.name} ${weight}kg x ${reps}下 (RPE ${rpe})。請維持目前「${selectedSplit}」課表，只告訴我下一組建議重量與次數。`,
             updatedLogs
           );
         }
@@ -444,16 +780,24 @@ RJ 的現場需求/提問：${customScenario}`;
         e.preventDefault();
         if (!newExName.trim()) return;
         const parsedSteps = newExSteps.split(",").map(s => parseFloat(s.trim())).filter(n => !isNaN(n));
+        const groupMap = { "胸/三頭": "chest", "背/二頭": "back", "肩部": "shoulders", "腿部/核心": "legs" };
         const newObj = {
           id: "custom_" + Date.now(),
           name: newExName.trim(),
           split: newExSplit,
+          muscle: newExSplit,
+          secondary: "輔助肌群",
+          muscleGroupKey: groupMap[newExSplit] || "chest",
+          equipment: "自訂器材",
           mode: newExMode,
+          targetSets: 3,
           prWeight: parsedSteps[0] || 20,
           prReps: 10,
           lastWeight: parsedSteps[0] || 20,
           lastReps: 10,
-          steps: parsedSteps.length ? parsedSteps : [10, 15, 20, 25, 30]
+          steps: parsedSteps.length ? parsedSteps : [10, 15, 20, 25, 30],
+          imgs: [],
+          cues: ["保持核心穩定與動作全程控制", "頂峰收縮停頓 1 秒，離心慢放 2 秒"]
         };
         setExercises(prev => [newObj, ...prev]);
         setRoutines(prev => ({
@@ -470,16 +814,18 @@ RJ 的現場需求/提問：${customScenario}`;
         return `${m}:${s < 10 ? "0" : ""}${s}`;
       };
 
+      const est1RM = calc1RM(weight, reps);
+
       return (
         <div className="min-h-screen bg-[#090d16] text-slate-100 pb-24 max-w-md mx-auto relative">
           {/* 頂部狀態列 */}
           <header className="sticky top-0 z-30 bg-[#090d16]/90 backdrop-blur-md border-b border-slate-800 px-4 py-3 flex items-center justify-between">
             <div>
               <div className="flex items-center gap-1.5">
-                <span className="text-[11px] font-semibold tracking-wider text-emerald-400 uppercase">AI Fitness Coach V2.5</span>
+                <span className="text-[11px] font-semibold tracking-wider text-emerald-400 uppercase">AI Fitness Coach V4.0</span>
                 <span className={`w-2 h-2 rounded-full ${geminiApiKey ? "bg-emerald-400 animate-pulse" : "bg-slate-600"}`} />
               </div>
-              <h1 className="text-base font-bold text-white">Gemini 即時教練 & 動態課表</h1>
+              <h1 className="text-base font-bold text-white">OpenGym 動作圖庫 × Gemini 教練</h1>
             </div>
             <div className="text-right">
               <div className="text-[11px] text-slate-400">今日累積容量</div>
@@ -494,11 +840,72 @@ RJ 的現場需求/提問：${customScenario}`;
             </div>
           )}
 
+          {/* ==================== 動作詳情與解剖動畫彈窗 (OpenGym 風格) ==================== */}
+          {detailModalEx && (
+            <div
+              onClick={() => setDetailModalEx(null)}
+              className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center p-3"
+            >
+              <div
+                onClick={e => e.stopPropagation()}
+                className="bg-slate-900 border border-slate-700 rounded-2xl w-full max-w-md p-4 space-y-3 max-h-[88vh] overflow-y-auto shadow-2xl"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <span className="px-2 py-0.5 text-[10px] font-bold rounded bg-blue-500/20 text-blue-300">
+                      {detailModalEx.equipment} · {detailModalEx.mode}負重
+                    </span>
+                    <h3 className="text-lg font-extrabold text-white mt-1">{detailModalEx.name}</h3>
+                  </div>
+                  <button
+                    onClick={() => setDetailModalEx(null)}
+                    className="w-8 h-8 rounded-full bg-slate-800 text-slate-300 font-bold text-sm"
+                  >
+                    ✕
+                  </button>
+                </div>
+
+                {/* 起止姿勢輪播動畫 */}
+                <ExerciseAnimator exercise={detailModalEx} />
+
+                {/* 肌群解剖熱點圖 */}
+                <MuscleHeatmapSVG groupKey={detailModalEx.muscleGroupKey} />
+
+                <div className="bg-slate-950/90 border border-slate-800 rounded-xl p-3 space-y-1.5 text-xs">
+                  <div><span className="text-slate-400">主要刺激肌群：</span><span className="text-rose-400 font-bold">{detailModalEx.muscle}</span></div>
+                  <div><span className="text-slate-400">協同輔助肌群：</span><span className="text-slate-200">{detailModalEx.secondary || "核心穩定肌群"}</span></div>
+                  <div><span className="text-slate-400">健身工廠插銷刻度：</span><span className="text-emerald-300 font-mono">{detailModalEx.steps.join(" / ")} kg</span></div>
+                </div>
+
+                <div className="bg-slate-950/90 border border-slate-800 rounded-xl p-3 space-y-1.5">
+                  <div className="text-xs font-bold text-amber-300">💡 動作軌跡與安全要領</div>
+                  <ul className="space-y-1 text-xs text-slate-300 list-disc pl-4">
+                    {(detailModalEx.cues || []).map((c, idx) => (
+                      <li key={idx}>{c}</li>
+                    ))}
+                  </ul>
+                </div>
+
+                <button
+                  onClick={() => {
+                    selectExercise(detailModalEx.id);
+                    setSelectedSplit(detailModalEx.split);
+                    setDetailModalEx(null);
+                    setActiveTab("workout");
+                  }}
+                  className="w-full py-3 rounded-xl bg-blue-600 font-bold text-xs text-white"
+                >
+                  🏋️ 立即切換訓練此動作 ({detailModalEx.lastWeight}kg)
+                </button>
+              </div>
+            </div>
+          )}
+
           {/* ==================== 分頁 1：現場訓練 ==================== */}
           {activeTab === "workout" && (
             <main className="p-4 space-y-4">
               {/* 🤖 Gemini 即時教練決策面板 */}
-              <div className="bg-gradient-to-br from-indigo-950/70 via-slate-900 to-slate-950 border border-indigo-500/40 rounded-2xl p-3.5 shadow-lg space-y-2.5">
+              <div className="bg-gradient-to-br from-indigo-950/75 via-slate-900 to-slate-950 border border-indigo-500/40 rounded-2xl p-3.5 shadow-lg space-y-2.5">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-1.5">
                     <span className="text-sm">🤖</span>
@@ -509,7 +916,7 @@ RJ 的現場需求/提問：${customScenario}`;
                     disabled={aiLoading}
                     className="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white shadow"
                   >
-                    {aiLoading ? "思考排程中..." : "✨ 自動排今天課表"}
+                    {aiLoading ? "排程更新中..." : "✨ 自動排今天課表"}
                   </button>
                 </div>
 
@@ -525,37 +932,30 @@ RJ 的現場需求/提問：${customScenario}`;
                   </div>
                 ) : (
                   <>
-                    {/* 教練最新建議卡片 */}
                     {aiAdvice && (
-                      <div className="bg-slate-950/85 border border-indigo-500/30 rounded-xl p-3 space-y-2">
+                      <div className="bg-slate-950/85 border border-indigo-500/30 rounded-xl p-3 space-y-1.5">
                         <div className="flex items-start justify-between gap-2">
                           <div className="text-xs font-extrabold text-emerald-300">{aiAdvice.headline}</div>
-                          <span className="px-1.5 py-0.5 text-[10px] font-bold rounded bg-indigo-500/20 text-indigo-300 shrink-0">
-                            建議：{aiAdvice.recommendedSplit}
+                          <span className="px-1.5 py-0.5 text-[10px] font-bold rounded bg-emerald-500/20 text-emerald-300 shrink-0">
+                            ✓ 已套用：{aiAdvice.recommendedSplit}
                           </span>
                         </div>
                         <p className="text-[11px] text-slate-300 leading-relaxed">{aiAdvice.coachingTip}</p>
-                        <button
-                          onClick={applyAiRecommendation}
-                          className="w-full py-1.5 rounded-lg bg-indigo-500/25 hover:bg-indigo-500/40 border border-indigo-400/40 text-indigo-200 text-xs font-bold transition"
-                        >
-                          ⚡ 一鍵套用此課表與目標配重 ({aiAdvice.nextSetAdjustment?.weight}kg × {aiAdvice.nextSetAdjustment?.reps}下)
-                        </button>
                       </div>
                     )}
 
-                    {/* 快捷現場情境提問與自由輸入 */}
                     <div className="flex gap-1.5 overflow-x-auto pb-0.5">
                       {[
+                        { label: "今天練胸", q: "我今天想練胸/三頭，請直接幫我排 5 個胸三頭動作並帶入第一動建議重量。" },
+                        { label: "今天練背", q: "我今天想練背/二頭，請直接幫我排 5 個背二頭動作並帶入第一動建議重量。" },
                         { label: "器材有人幫換", q: "現在這台器材被佔用了，請幫我從動作庫挑同肌群最佳替代器材並重排課表。" },
-                        { label: "今天狀態超好衝PR", q: "今天體能狀態很好，請幫我規劃衝破目前動作 PR 的漸進熱身與正式組重量。" },
-                        { label: "時間只有35分鐘", q: "今天只有35分鐘快練，請幫我精簡成高效率超級組或遞減組排程。" }
+                        { label: "狀態好衝PR", q: "今天體能狀態很好，請幫我規劃衝破目前動作 PR 的重量與次數。" }
                       ].map(chip => (
                         <button
                           key={chip.label}
                           onClick={() => askGeminiCoach(chip.q)}
                           disabled={aiLoading}
-                          className="px-2 py-1 rounded-lg text-[10px] font-semibold bg-slate-800/90 hover:bg-slate-700 text-slate-300 border border-slate-700 shrink-0"
+                          className="px-2.5 py-1 rounded-lg text-[10px] font-semibold bg-slate-800/90 hover:bg-slate-700 disabled:opacity-50 text-slate-200 border border-slate-700 shrink-0"
                         >
                           {chip.label}
                         </button>
@@ -565,7 +965,7 @@ RJ 的現場需求/提問：${customScenario}`;
                     <form
                       onSubmit={e => {
                         e.preventDefault();
-                        if (aiPrompt.trim()) askGeminiCoach(aiPrompt.trim());
+                        if (aiPrompt.trim() && !aiLoading) askGeminiCoach(aiPrompt.trim());
                       }}
                       className="flex gap-1.5"
                     >
@@ -573,15 +973,15 @@ RJ 的現場需求/提問：${customScenario}`;
                         type="text"
                         value={aiPrompt}
                         onChange={e => setAiPrompt(e.target.value)}
-                        placeholder="問教練（如：蝴蝶機有人、左肩微緊怎麼改？）"
+                        placeholder="直接輸入需求（例如：我想練胸、蝴蝶機有人...）"
                         className="flex-1 bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-indigo-400"
                       />
                       <button
                         type="submit"
                         disabled={aiLoading || !aiPrompt.trim()}
-                        className="px-3 py-2 rounded-xl bg-indigo-600 disabled:opacity-40 text-xs font-bold text-white"
+                        className="px-3 py-2 rounded-xl bg-indigo-600 disabled:opacity-40 text-xs font-bold text-white shrink-0"
                       >
-                        送出
+                        {aiLoading ? "..." : "送出"}
                       </button>
                     </form>
                   </>
@@ -643,27 +1043,61 @@ RJ 的現場需求/提問：${customScenario}`;
                 </div>
               </div>
 
-              {/* 當前執行動作大卡片 */}
-              <div className="bg-gradient-to-b from-slate-900 to-slate-950 border border-slate-700/80 rounded-2xl p-4 shadow-xl space-y-4">
+              {/* 當前執行動作大卡片（含 OpenGym 動作起止動畫與要領） */}
+              <div className="bg-gradient-to-b from-slate-900 to-slate-950 border border-slate-700/80 rounded-2xl p-4 shadow-xl space-y-3.5">
                 <div className="flex items-start justify-between gap-2">
                   <div>
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-1.5">
                       <span className="px-2 py-0.5 text-[10px] font-bold rounded bg-blue-500/20 text-blue-300 border border-blue-500/30">
                         {currentExercise.mode}負重
                       </span>
+                      <span className="px-2 py-0.5 text-[10px] font-semibold rounded bg-slate-800 text-slate-300">
+                        {currentExercise.muscle || currentExercise.split}
+                      </span>
                       {isNewPR && (
                         <span className="px-2 py-0.5 text-[10px] font-bold rounded bg-amber-500/20 text-amber-300 border border-amber-500/40 animate-bounce">
-                          🔥 NEW PR 警報
+                          🔥 NEW PR
                         </span>
                       )}
                     </div>
-                    <h2 className="text-lg font-extrabold text-white mt-1">{currentExercise.name}</h2>
+                    <h2 className="text-lg font-extrabold text-white mt-1.5">{currentExercise.name}</h2>
                   </div>
-                  <div className="text-right text-xs">
-                    <div className="text-slate-400">歷史 PR：<span className="text-amber-400 font-bold">{currentExercise.prWeight}kg × {currentExercise.prReps}</span></div>
-                    <div className="text-slate-400 mt-0.5">上次紀錄：<span className="text-slate-200 font-semibold">{currentExercise.lastWeight}kg × {currentExercise.lastReps}</span></div>
+                  <div className="text-right text-xs shrink-0">
+                    <div className="text-slate-400">PR：<span className="text-amber-400 font-bold">{currentExercise.prWeight}kg×{currentExercise.prReps}</span></div>
+                    <div className="text-slate-400 mt-0.5">估算 1RM：<span className="text-emerald-400 font-bold">{est1RM} kg</span></div>
                   </div>
                 </div>
+
+                {/* 動作示範動畫 & 要領收合控制 */}
+                <div className="flex items-center justify-between text-xs bg-slate-950/70 px-3 py-1.5 rounded-xl border border-slate-800/80">
+                  <button
+                    type="button"
+                    onClick={() => setShowFormGuide(v => !v)}
+                    className="text-blue-300 font-bold flex items-center gap-1"
+                  >
+                    <span>🎬 {showFormGuide ? "收合姿勢動畫與要領" : "展開姿勢動畫與要領"}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setDetailModalEx(currentExercise)}
+                    className="text-rose-300 font-semibold underline"
+                  >
+                    解剖肌群圖
+                  </button>
+                </div>
+
+                {showFormGuide && (
+                  <div className="space-y-2">
+                    <ExerciseAnimator exercise={currentExercise} compact={true} />
+                    {currentExercise.cues && currentExercise.cues.length > 0 && (
+                      <div className="bg-slate-950/90 border border-slate-800/90 rounded-xl px-3 py-2 text-[11px] text-slate-300 space-y-0.5">
+                        <div className="text-amber-400 font-bold">要領提示：</div>
+                        <div>• {currentExercise.cues[0]}</div>
+                        {currentExercise.cues[1] && <div>• {currentExercise.cues[1]}</div>}
+                      </div>
+                    )}
+                  </div>
+                )}
 
                 {/* 重量調整器（插銷跳格） */}
                 <div className="bg-slate-950/80 border border-slate-800 rounded-xl p-3">
@@ -713,7 +1147,7 @@ RJ 的現場需求/提問：${customScenario}`;
                   </div>
                 </div>
 
-                {/* 次數與遞減組標記 */}
+                {/* 次數與 RPE / 遞減組標記 */}
                 <div className="grid grid-cols-2 gap-3">
                   <div className="bg-slate-950/80 border border-slate-800 rounded-xl p-3">
                     <div className="text-xs text-slate-400 mb-1.5">完成次數 (Reps)</div>
@@ -734,17 +1168,32 @@ RJ 的現場需求/提問：${customScenario}`;
                     </div>
                   </div>
 
-                  <div className="bg-slate-950/80 border border-slate-800 rounded-xl p-3 flex flex-col justify-between">
-                    <div className="text-xs text-slate-400">組別屬性 / 備註</div>
+                  <div className="bg-slate-950/80 border border-slate-800 rounded-xl p-3 flex flex-col justify-between space-y-2">
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="text-slate-400">自覺強度 RPE</span>
+                      <div className="flex gap-1">
+                        {[7, 8, 9, 10].map(val => (
+                          <button
+                            key={val}
+                            onClick={() => setRpe(val)}
+                            className={`w-6 h-6 rounded text-[11px] font-bold ${
+                              rpe === val ? "bg-amber-500 text-slate-950" : "bg-slate-800 text-slate-400"
+                            }`}
+                          >
+                            {val}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
                     <button
                       onClick={() => setIsDropSet(!isDropSet)}
-                      className={`w-full py-2 rounded-lg text-xs font-bold border transition ${
+                      className={`w-full py-1.5 rounded-lg text-xs font-bold border transition ${
                         isDropSet
                           ? "bg-purple-500/20 border-purple-400 text-purple-300"
                           : "bg-slate-900 border-slate-800 text-slate-400"
                       }`}
                     >
-                      {isDropSet ? "✓ 已標記為遞減組" : "+ 標記遞減組 (Drop)"}
+                      {isDropSet ? "✓ 已標記為遞減組" : "+ 標記遞減組"}
                     </button>
                   </div>
                 </div>
@@ -753,7 +1202,7 @@ RJ 的現場需求/提問：${customScenario}`;
                   type="text"
                   value={noteInput}
                   onChange={e => setNoteInput(e.target.value)}
-                  placeholder="選填備註（例如：寬握、RIR 1、遞減接 35kg...）"
+                  placeholder="選填備註（例如：寬握、遞減接 35kg...）"
                   className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-200 placeholder-slate-500 focus:outline-none focus:border-blue-500"
                 />
 
@@ -765,11 +1214,11 @@ RJ 的現場需求/提問：${customScenario}`;
                 </button>
               </div>
 
-              {/* 今日課表排程與「器材被佔用一鍵替換」 */}
+              {/* 今日課表排程（含器材縮圖預覽與一鍵替換） */}
               <div className="space-y-2">
                 <div className="flex items-center justify-between px-1">
                   <h3 className="text-xs font-bold text-slate-400 uppercase tracking-wider">
-                    今日 {selectedSplit} 排程（可手動調整或由 AI 自動重排）
+                    今日 {selectedSplit} 排程（點動作切換，點縮圖看示範）
                   </h3>
                 </div>
 
@@ -778,60 +1227,74 @@ RJ 的現場需求/提問：${customScenario}`;
                   if (!ex) return null;
                   const isCurrent = ex.id === activeExId;
                   const completedSets = todayLogs.filter(l => l.exerciseId === ex.id).length;
+                  const targetSets = ex.targetSets || 3;
 
                   return (
                     <div
                       key={ex.id + "_" + idx}
-                      className={`rounded-xl p-3 border transition ${
+                      className={`rounded-xl p-2.5 border transition ${
                         isCurrent
-                          ? "bg-blue-950/30 border-blue-500/60"
+                          ? "bg-blue-950/35 border-blue-500/70"
                           : "bg-slate-900/70 border-slate-800"
                       }`}
                     >
                       <div className="flex items-center justify-between gap-2">
+                        {/* 器材縮圖按鈕 */}
+                        {ex.imgs && ex.imgs[0] && (
+                          <button
+                            type="button"
+                            onClick={() => setDetailModalEx(ex)}
+                            className="w-12 h-12 rounded-lg overflow-hidden bg-white shrink-0 border border-slate-700"
+                            title="查看動作示範與肌群圖"
+                          >
+                            <img src={ex.imgs[0]} alt={ex.name} className="w-full h-full object-contain" />
+                          </button>
+                        )}
+
                         <div
                           onClick={() => selectExercise(ex.id)}
-                          className="flex-1 cursor-pointer"
+                          className="flex-1 cursor-pointer min-w-0"
                         >
-                          <div className="flex items-center gap-2">
+                          <div className="flex items-center gap-1.5">
                             <span className="text-xs font-mono text-slate-500">#{idx + 1}</span>
-                            <span className="text-sm font-bold text-white">{ex.name}</span>
-                            {completedSets > 0 && (
-                              <span className="px-1.5 py-0.5 text-[10px] font-bold rounded bg-emerald-500/20 text-emerald-300">
-                                已完 {completedSets} 組
-                              </span>
-                            )}
+                            <span className="text-sm font-bold text-white truncate">{ex.name}</span>
+                            <span className={`px-1.5 py-0.5 text-[10px] font-bold rounded shrink-0 ${
+                              completedSets >= targetSets
+                                ? "bg-emerald-500/25 text-emerald-300"
+                                : completedSets > 0
+                                  ? "bg-blue-500/20 text-blue-300"
+                                  : "bg-slate-800 text-slate-400"
+                            }`}>
+                              {completedSets}/{targetSets}組
+                            </span>
                           </div>
-                          <div className="text-[11px] text-slate-400 mt-0.5 pl-6">
-                            目標基準：{ex.lastWeight}kg × {ex.lastReps}下（PR: {ex.prWeight}kg）
+                          <div className="text-[11px] text-slate-400 mt-0.5 truncate">
+                            {ex.lastWeight}kg×{ex.lastReps}下 · PR {ex.prWeight}kg
                           </div>
                         </div>
 
-                        <div className="flex items-center gap-1">
+                        <div className="flex items-center gap-1 shrink-0">
                           <button
                             onClick={() => handleMoveRoutineItem(idx, -1)}
                             className="p-1.5 text-xs text-slate-400 hover:text-white bg-slate-800 rounded-lg"
-                            title="上移順序"
                           >
                             ↑
                           </button>
                           <button
                             onClick={() => handleMoveRoutineItem(idx, 1)}
                             className="p-1.5 text-xs text-slate-400 hover:text-white bg-slate-800 rounded-lg"
-                            title="下移順序"
                           >
                             ↓
                           </button>
                           <button
                             onClick={() => setSwapTargetIndex(swapTargetIndex === idx ? null : idx)}
-                            className="px-2.5 py-1.5 text-xs font-bold rounded-lg bg-amber-500/15 text-amber-300 border border-amber-500/30"
+                            className="px-2 py-1.5 text-xs font-bold rounded-lg bg-amber-500/15 text-amber-300 border border-amber-500/30"
                           >
-                            換器材
+                            換
                           </button>
                         </div>
                       </div>
 
-                      {/* 候補替換展開選單 */}
                       {swapTargetIndex === idx && (
                         <div className="mt-3 pt-2.5 border-t border-slate-800 space-y-2">
                           <div className="text-[11px] font-semibold text-amber-300">
@@ -881,9 +1344,34 @@ RJ 的現場需求/提問：${customScenario}`;
             </main>
           )}
 
-          {/* ==================== 分頁 2：動作庫與插銷設定 ==================== */}
+          {/* ==================== 分頁 2：課表模板 & 圖文動作庫 ==================== */}
           {activeTab === "library" && (
             <main className="p-4 space-y-4">
+              <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3">
+                <div>
+                  <h2 className="text-sm font-bold text-white">📋 預設訓練課表模板（一鍵套用）</h2>
+                  <p className="text-[11px] text-slate-400 mt-0.5">點擊任意模板立即載入對應部位與 5 動順序</p>
+                </div>
+                <div className="grid grid-cols-1 gap-2">
+                  {PRESET_TEMPLATES.map(tpl => (
+                    <button
+                      key={tpl.id}
+                      onClick={() => {
+                        applyPresetTemplate(tpl);
+                        setActiveTab("workout");
+                      }}
+                      className="text-left bg-slate-950/90 hover:bg-slate-800/80 border border-slate-800 hover:border-blue-500/50 rounded-xl p-3 transition"
+                    >
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-extrabold text-blue-300">{tpl.name}</span>
+                        <span className="text-[10px] px-2 py-0.5 rounded bg-slate-800 text-slate-300">{tpl.split}</span>
+                      </div>
+                      <div className="text-[11px] text-slate-400 mt-1">{tpl.desc}</div>
+                    </button>
+                  ))}
+                </div>
+              </div>
+
               <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3">
                 <h2 className="text-sm font-bold text-white">新增自訂健身房器材</h2>
                 <form onSubmit={handleAddCustomExercise} className="space-y-2.5">
@@ -931,24 +1419,43 @@ RJ 的現場需求/提問：${customScenario}`;
                 type="text"
                 value={searchQuery}
                 onChange={e => setSearchQuery(e.target.value)}
-                placeholder="🔍 搜尋器材名稱或部位..."
+                placeholder="🔍 搜尋器材名稱、肌群或部位..."
                 className="w-full bg-slate-900 border border-slate-800 rounded-xl px-3.5 py-2.5 text-xs text-white"
               />
 
-              <div className="space-y-2">
+              {/* 圖文器材動作庫卡片（點擊可看起止動畫與解剖熱點圖） */}
+              <div className="space-y-2.5">
                 {exercises
-                  .filter(ex => ex.name.includes(searchQuery) || ex.split.includes(searchQuery))
+                  .filter(ex => ex.name.includes(searchQuery) || ex.split.includes(searchQuery) || (ex.muscle && ex.muscle.includes(searchQuery)))
                   .map(ex => (
-                    <div key={ex.id} className="bg-slate-900/80 border border-slate-800 rounded-xl p-3 space-y-1.5">
-                      <div className="flex items-center justify-between">
-                        <span className="text-sm font-bold text-white">{ex.name}</span>
-                        <span className="text-[11px] px-2 py-0.5 rounded bg-slate-800 text-blue-300">{ex.split} · {ex.mode}</span>
-                      </div>
-                      <div className="text-xs text-amber-400 font-semibold">
-                        歷史 PR：{ex.prWeight} kg × {ex.prReps} 下
-                      </div>
-                      <div className="text-[11px] text-slate-400">
-                        插銷刻度：{ex.steps.join(" / ")} kg
+                    <div
+                      key={ex.id}
+                      onClick={() => setDetailModalEx(ex)}
+                      className="bg-slate-900/85 hover:bg-slate-800/90 border border-slate-800 rounded-xl p-3 flex items-center gap-3 cursor-pointer transition"
+                    >
+                      {ex.imgs && ex.imgs[0] ? (
+                        <img
+                          src={ex.imgs[0]}
+                          alt={ex.name}
+                          className="w-16 h-16 rounded-lg object-contain bg-white shrink-0 border border-slate-700"
+                        />
+                      ) : (
+                        <div className="w-16 h-16 rounded-lg bg-slate-800 flex items-center justify-center text-xl shrink-0">
+                          🏋️
+                        </div>
+                      )}
+                      <div className="flex-1 min-w-0 space-y-1">
+                        <div className="flex items-center justify-between gap-1">
+                          <span className="text-sm font-bold text-white truncate">{ex.name}</span>
+                          <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-800 text-blue-300 shrink-0">{ex.muscle || ex.split}</span>
+                        </div>
+                        <div className="flex items-center justify-between text-xs">
+                          <span className="text-amber-400 font-semibold">PR：{ex.prWeight}kg × {ex.prReps}</span>
+                          <span className="text-emerald-400 font-semibold">1RM：{calc1RM(ex.prWeight, ex.prReps)}kg</span>
+                        </div>
+                        <div className="text-[10px] text-slate-400 truncate">
+                          刻度：{ex.steps.join(" / ")} kg · 點擊看動畫
+                        </div>
                       </div>
                     </div>
                   ))}
@@ -974,7 +1481,6 @@ RJ 的現場需求/提問：${customScenario}`;
                 </div>
               </div>
 
-              {/* 主力動作重量成長曲線 */}
               <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3">
                 <h3 className="text-xs font-bold text-slate-300">2026 下半年主力動作 PR 爬升軌跡 (kg)</h3>
                 <div className="space-y-2.5">
@@ -992,9 +1498,8 @@ RJ 的現場需求/提問：${customScenario}`;
                 </div>
               </div>
 
-              {/* 全動作 PR 排行榜 */}
               <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-2.5">
-                <h3 className="text-xs font-bold text-slate-300">各器材歷史最高 PR 排行榜</h3>
+                <h3 className="text-xs font-bold text-slate-300">各器材歷史最高 PR 與估算 1RM 排行</h3>
                 {exercises
                   .slice()
                   .sort((a, b) => b.prWeight - a.prWeight)
@@ -1009,7 +1514,10 @@ RJ 的現場需求/提問：${customScenario}`;
                         </span>
                         <span className="font-semibold text-slate-200">{ex.name}</span>
                       </div>
-                      <span className="font-black text-amber-400">{ex.prWeight} kg × {ex.prReps}</span>
+                      <div className="text-right">
+                        <span className="font-black text-amber-400">{ex.prWeight}kg × {ex.prReps}</span>
+                        <span className="text-[10px] text-slate-400 ml-1.5">(1RM: {calc1RM(ex.prWeight, ex.prReps)})</span>
+                      </div>
                     </div>
                   ))}
               </div>
@@ -1019,14 +1527,13 @@ RJ 的現場需求/提問：${customScenario}`;
           {/* ==================== 分頁 4：AI 與雲端設定 ==================== */}
           {activeTab === "sync" && (
             <main className="p-4 space-y-4">
-              {/* Gemini API Key 設定 */}
               <div className="bg-gradient-to-b from-indigo-950/60 to-slate-900 border border-indigo-500/40 rounded-2xl p-4 space-y-3">
                 <div className="flex items-center justify-between">
                   <h2 className="text-sm font-bold text-white">🤖 連結 Gemini 免費 AI 大腦</h2>
                   <span className="px-2 py-0.5 text-[10px] font-bold rounded bg-emerald-500/20 text-emerald-300">完全免費</span>
                 </div>
                 <p className="text-xs text-slate-300 leading-relaxed">
-                  前往 <span className="text-indigo-300 underline font-semibold">aistudio.google.com/apikey</span> 免費建立一把 API Key 並貼在下方，金鑰僅儲存在你手機本機瀏覽器中，不會上傳至任何伺服器。
+                  貼上 Google AI Studio 產生的 API Key，金鑰僅儲存在你手機本機瀏覽器中，不會上傳至任何伺服器。
                 </p>
                 <input
                   type="password"
@@ -1035,11 +1542,11 @@ RJ 的現場需求/提問：${customScenario}`;
                     setGeminiApiKey(e.target.value);
                     localStorage.setItem("rj_gym_gemini_key", e.target.value);
                   }}
-                  placeholder="AIzaSy..."
+                  placeholder="AQ.Ab8RN6... 或 AIzaSy..."
                   className="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2.5 text-xs text-white font-mono"
                 />
                 <label className="flex items-center justify-between text-xs text-slate-300 pt-1 cursor-pointer">
-                  <span>每次「記錄這組」後自動給下一組配重建議</span>
+                  <span>每次「記錄這組」後自動呼叫 AI 點評（較耗額度）</span>
                   <input
                     type="checkbox"
                     checked={autoCoachAfterSet}
@@ -1052,7 +1559,6 @@ RJ 的現場需求/提問：${customScenario}`;
                 </div>
               </div>
 
-              {/* Google Sheets 自動同步設定 */}
               <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3">
                 <h2 className="text-sm font-bold text-white">Google Sheets 雲端試算表同步</h2>
                 <p className="text-xs text-slate-400 leading-relaxed">
@@ -1106,7 +1612,7 @@ RJ 的現場需求/提問：${customScenario}`;
           <nav className="fixed bottom-0 left-0 right-0 max-w-md mx-auto bg-[#0d1320]/95 backdrop-blur-md border-t border-slate-800 grid grid-cols-4 py-2 px-1 z-40">
             {[
               { id: "workout", label: "現場訓練", icon: "🏋️" },
-              { id: "library", label: "動作插銷庫", icon: "⚙️" },
+              { id: "library", label: "圖文動作庫", icon: "🎬" },
               { id: "dashboard", label: "PR儀表板", icon: "📊" },
               { id: "sync", label: "AI/雲端設定", icon: "🤖" }
             ].map(tab => (
